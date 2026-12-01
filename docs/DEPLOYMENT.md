@@ -12,6 +12,11 @@ Node 22; `pnpm --filter @ewn/server build && start`. Env: `DATABASE_URL`, `JWT_S
 ## Web
 `pnpm --filter @ewn/web build && start`. `NEXT_PUBLIC_API_BASE_URL`. Node 22. Static + dynamic.
 
+### Vercel
+This is a pnpm monorepo, and Next.js is declared in `apps/web/package.json`. In the Vercel project settings, set **Root Directory** to `apps/web` and use the **Next.js** framework preset. Keep the pnpm lockfile at the repository root and allow the build to access files outside the root directory so the app can resolve its shared `@ewn/*` workspace packages. Leave the install and build commands at their detected defaults unless you have a reason to override them.
+
+Set `NEXT_PUBLIC_API_BASE_URL` in the Vercel project's environment variables to the deployed API's public base URL. The API server must be deployed separately.
+
 ## Mobile
 EAS Build/Submit or native. `EXPO_PUBLIC_API_BASE_URL`. Native push keys. See mobile docs.
 
