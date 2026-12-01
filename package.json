@@ -1,0 +1,41 @@
+{
+  "name": "election-watch-nigeria",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SEMS — unified electoral monitoring, verification and transparency platform (web + native Android + native iOS + shared backend).",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@10.15.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:web": "pnpm --parallel --filter @ewn/server --filter @ewn/web dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm --filter @ewn/server db:generate",
+    "db:migrate": "pnpm --filter @ewn/server db:migrate",
+    "db:bootstrap": "pnpm --filter @ewn/server db:bootstrap",
+    "db:seed": "pnpm --filter @ewn/server db:seed",
+    "db:reset": "pnpm --filter @ewn/server db:reset",
+    "backend:dev": "pnpm --filter @ewn/server dev",
+    "backend:start": "pnpm --filter @ewn/server start",
+    "backend:typecheck": "pnpm --filter @ewn/server typecheck",
+    "backend:test": "pnpm --filter @ewn/server test",
+    "frontend:dev": "pnpm --filter @ewn/web dev",
+    "frontend:build": "pnpm --filter @ewn/web build",
+    "frontend:start": "pnpm --filter @ewn/web start",
+    "frontend:typecheck": "pnpm --filter @ewn/web typecheck",
+    "frontend:lint": "pnpm --filter @ewn/web lint",
+    "server:dev": "pnpm --filter @ewn/server dev",
+    "server:start": "pnpm --filter @ewn/server start",
+    "web:dev": "pnpm --filter @ewn/web dev",
+    "web:build": "pnpm --filter @ewn/web build",
+    "mobile:start": "pnpm --filter @ewn/mobile start",
+    "mobile:android": "pnpm --filter @ewn/mobile android",
+    "mobile:ios": "pnpm --filter @ewn/mobile ios",
+    "mobile:prebuild": "pnpm --filter @ewn/mobile prebuild"
+  }
+}

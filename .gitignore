@@ -1,0 +1,30 @@
+node_modules/
+.next/
+dist/
+build/
+.turbo/
+.env
+.env.local
+*.log
+# generated native projects (regenerate via expo prebuild) — keep sources; ignore native build artifacts
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/local.properties
+apps/mobile/ios/Pods/
+apps/mobile/ios/build/
+apps/mobile/ios/DerivedData/
+apps/mobile/ios/*.xcworkspace/xcuserdata/
+# evidence storage
+.storage/
+storage/
+# secrets
+*.jks
+*.keystore
+*.mobileprovision
+*.p12
+*.p8
+google-services.json
+GoogleService-Info.plist
+# generated native dirs are committed only as reproducible source; ignore artifacts
+**/DerivedData/
