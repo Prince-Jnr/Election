@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "SEMS",
+    "slug": "sems",
+    "version": "1.0.0",
+    "scheme": "sems",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": { "image": "./assets/icon.png", "resizeMode": "contain", "backgroundColor": "#06142F" },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ng.ewn.electionwatch",
+      "infoPlist": {
+        "NSCameraUsageDescription": "SEMS needs camera access to capture result-sheet and incident evidence.",
+        "NSPhotoLibraryUsageDescription": "SEMS needs photo library access to attach evidence.",
+        "NSLocationWhenInUseUsageDescription": "SEMS uses your location to tag observations and check-ins.",
+        "NSFaceIDUsageDescription": "Use Face ID to unlock SEMS.",
+        "UIBackgroundModes": ["remote-notification", "fetch"]
+      },
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "ng.ewn.electionwatch",
+      "versionCode": 1,
+      "adaptiveIcon": { "backgroundColor": "#06142F", "foregroundImage": "./assets/icon.png" },
+      "permissions": ["CAMERA", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS", "USE_BIOMETRIC", "USE_FINGERPRINT"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": { "favicon": "./assets/favicon.png" },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-notifications",
+      ["expo-camera", { "cameraPermission": "SEMS needs camera access to capture evidence." }],
+      ["expo-image-picker", { "photosPermission": "SEMS needs photo library access to attach evidence.", "cameraPermission": "SEMS needs camera access to capture evidence." }],
+      ["expo-splash-screen", { "backgroundColor": "#06142F" }]
+    ],
+    "notification": { "icon": "./assets/icon.png", "color": "#155EEF" },
+    "extra": { "eas": { "projectId": "00000000-0000-0000-0000-000000000000" }, "apiBaseUrl": "http://localhost:4000" }
+  }
+}
