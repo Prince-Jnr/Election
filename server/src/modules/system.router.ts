@@ -11,7 +11,7 @@ systemRouter.get("/health", asyncHandler(async (_req, res) => {
   res.status(healthy ? 200 : 503).json({
     ok: healthy,
     data: {
-      service: "election-watch-nigeria-api",
+      service: "sems-api",
       version: "v1",
       status: healthy ? "healthy" : "degraded",
       database: dbStatus,

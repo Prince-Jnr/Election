@@ -1,10 +1,13 @@
 import { defineConfig } from "drizzle-kit";
+import { loadServerEnv } from "@ewn/config";
+
+const env = loadServerEnv();
 
 export default defineConfig({
   dialect: "postgresql",
   schema: "./src/db/schema.ts",
   out: "../drizzle",
-  dbCredentials: { url: process.env.DATABASE_URL ?? "postgresql://postgres@localhost:5432/election_watch" },
+  dbCredentials: { url: env.databaseUrl },
   strict: true,
   verbose: true,
 });

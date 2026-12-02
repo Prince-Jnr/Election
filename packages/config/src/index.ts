@@ -53,12 +53,21 @@ export interface ServerEnv {
   logLevel: string;
 }
 
+const INSECURE_DEFAULTS = new Set([
+  "",
+  "dev-only-insecure-secret-change-me",
+  "replace-with-long-random-secret",
+  "change-me-in-production",
+]);
+
 export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
   if (env === process.env) loadNearestDotEnv();
   const nodeEnv = env.NODE_ENV ?? "development";
   const isProd = nodeEnv === "production";
   const jwtSecret = env.JWT_SECRET ?? (isProd ? "" : "dev-only-insecure-secret-change-me");
-  if (isProd && !jwtSecret) throw new Error("JWT_SECRET is required in production");
+  if (isProd && (INSECURE_DEFAULTS.has(jwtSecret) || jwtSecret.length < 16)) {
+    throw new Error("A strong JWT_SECRET (>= 16 chars, not a placeholder) is required in production");
+  }
   return {
     nodeEnv,
     port: Number(env.PORT ?? 4000),
@@ -68,7 +77,7 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     jwtRefreshTtlSeconds: Number(env.JWT_REFRESH_TTL_SECONDS ?? 60 * 60 * 24 * 14),
     corsOrigins: (env.CORS_ORIGINS ?? "http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,http://127.0.0.1:3001")
       .split(",")
-      .map((s) => s.trim())
+      .map((s) => s.trim().replace(/\/$/, ""))
       .filter(Boolean),
     storageDriver: env.STORAGE_DRIVER === "s3" ? "s3" : "local",
     storageLocalDir: env.STORAGE_LOCAL_DIR ?? ".storage/evidence",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { adminFetch } from "@/lib/admin-api";
+import { adminFetch, adminMutate } from "@/lib/admin-api";
 import { FeatureGate } from "@/components/admin/feature-gate";
 
 type GeoLevel = "state" | "lga" | "ward" | "polling_unit";
@@ -98,19 +98,23 @@ function GeographyAdminContent() {
     if (level === "polling_unit") payload.registeredVoters = form.registeredVoters ? parseInt(form.registeredVoters) : null;
     try {
       if (modal === "create") {
-        await adminFetch(cfg.endpoint, { method: "POST", body: JSON.stringify(payload) });
+        await adminMutate(cfg.endpoint, { method: "POST", body: JSON.stringify(payload) });
       } else {
-        await adminFetch(`${cfg.endpoint}/${editId}`, { method: "PATCH", body: JSON.stringify(payload) });
+        await adminMutate(`${cfg.endpoint}/${editId}`, { method: "PATCH", body: JSON.stringify(payload) });
       }
       setModal(null); load();
-    } catch { setError("Failed to save."); }
+    } catch (err) { setError(err instanceof Error ? err.message : "Failed to save."); }
     finally { setSaving(false); }
   }
 
   async function del(id: string, name: string) {
     if (!confirm(`Remove "${name}"? Child records may also be affected.`)) return;
-    await adminFetch(`${cfg.endpoint}/${id}`, { method: "DELETE" });
-    load();
+    try {
+      await adminMutate(`${cfg.endpoint}/${id}`, { method: "DELETE" });
+      load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to delete record");
+    }
   }
 
   async function handleImport() {
@@ -119,15 +123,13 @@ function GeographyAdminContent() {
     setSaving(true); setError(null); setImportResult(null);
     try {
       const text = await file.text();
-      const res = await adminFetch<{ imported: number; errors: string[] }>(
+      const res = await adminMutate<{ imported: number; errors: string[] }>(
         `${cfg.endpoint}/import`,
         { method: "POST", body: JSON.stringify({ csv: text }) }
       );
-      if (res) {
-        setImportResult(`✓ Imported ${res.imported} records.${res.errors?.length ? ` Errors: ${res.errors.slice(0,3).join("; ")}` : ""}`);
-        load();
-      }
-    } catch { setError("Import failed."); }
+      setImportResult(`✓ Imported ${res.imported} records.${res.errors?.length ? ` Errors: ${res.errors.slice(0,3).join("; ")}` : ""}`);
+      load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Import failed."); }
     finally { setSaving(false); }
   }
 

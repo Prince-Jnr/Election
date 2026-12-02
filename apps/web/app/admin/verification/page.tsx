@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { adminFetch } from "@/lib/admin-api";
+import { adminFetch, adminMutate } from "@/lib/admin-api";
 
 interface Submission {
   id: string;
@@ -29,17 +29,25 @@ export default function Verification() {
 
   async function decide(decision: string) {
     if (!selected) return;
-    await adminFetch(`/verification/results/${selected.id}/decision`, {
-      method: "POST",
-      body: JSON.stringify({ decision, comments: reason, reason }),
-    });
-    setReason(""); setSelected(null); load();
+    try {
+      await adminMutate(`/verification/results/${selected.id}/decision`, {
+        method: "POST",
+        body: JSON.stringify({ decision, comments: reason, reason }),
+      });
+      setReason(""); setSelected(null); load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Verification decision failed");
+    }
   }
 
   async function publish() {
     if (!selected) return;
-    await adminFetch(`/verification/results/${selected.id}/publish`, { method: "POST", body: "{}" });
-    setSelected(null); load();
+    try {
+      await adminMutate(`/verification/results/${selected.id}/publish`, { method: "POST", body: "{}" });
+      setSelected(null); load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Publish failed");
+    }
   }
 
   async function open(id: string) {

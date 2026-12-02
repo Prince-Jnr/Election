@@ -21,7 +21,7 @@ publicRouter.get(
 publicRouter.get(
   "/elections/:slug",
   asyncHandler(async (req, res) => {
-    const [e] = await db.select().from(elections).where(eq(elections.slug, req.params.slug!)).limit(1);
+    const [e] = await db.select().from(elections).where(and(eq(elections.slug, req.params.slug!), eq(elections.isPublished, true))).limit(1);
     if (!e) return ok(res, null);
     const parties = await db.select({ party: politicalParties }).from(electionParties).innerJoin(politicalParties, eq(politicalParties.id, electionParties.partyId)).where(eq(electionParties.electionId, e.id));
     ok(res, { election: e, parties: parties.map((p) => p.party) });

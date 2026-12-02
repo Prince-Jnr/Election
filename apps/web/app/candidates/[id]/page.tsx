@@ -18,7 +18,6 @@ export default async function CandidateDetail({ params }: { params: Promise<{ id
         <div><h1 className="text-3xl font-bold text-[#06142F]">{c.fullName}</h1>{data.party && <div className="mt-1"><span className="rounded px-2 py-0.5 text-xs text-white" style={{ background: data.party.color ?? "#155EEF" }}>{data.party.name}</span></div>}</div>
       </div>
       <Card className="mt-6"><CardContent className="p-5"><p className="text-slate-600">{c.bio ?? "No biography provided."}</p></CardContent></Card>
-      {c.isDemo && <p className="mt-4 text-xs text-amber-700">Simulated demonstration candidate — not a real person.</p>}
     </PublicShell>
   );
 }

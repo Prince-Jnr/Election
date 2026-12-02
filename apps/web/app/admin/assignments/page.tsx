@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { adminFetch } from "@/lib/admin-api";
+import { adminFetch, adminMutate } from "@/lib/admin-api";
 
 interface ObserverRow { observer: { id: string; observerCode: string; status: string }; user: { fullName: string; email: string } }
 interface Election { id: string; name: string; }
@@ -37,10 +37,15 @@ export default function AssignmentsAdmin() {
   async function assign() {
     if (!form.observerId || !form.electionId || !form.pollingUnitId) { setMsg("Select observer, election and polling unit."); return; }
     setSaving(true); setMsg(null);
-    await adminFetch("/observers/assignments", { method: "POST", body: JSON.stringify(form) });
-    setSaving(false);
-    setModal(false);
-    setMsg("Assignment created.");
+    try {
+      await adminMutate("/observers/assignments", { method: "POST", body: JSON.stringify(form) });
+      setModal(false);
+      setMsg("Assignment created.");
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Failed to create assignment.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

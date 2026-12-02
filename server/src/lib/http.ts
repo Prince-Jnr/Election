@@ -55,8 +55,13 @@ const buckets = new Map<string, Bucket>();
 
 export function rateLimit(opts: { windowMs: number; max: number; keyPrefix?: string }) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const key = `${opts.keyPrefix ?? "rl"}:${req.ip ?? "unknown"}:${req.path}`;
     const now = Date.now();
+    if (buckets.size > 5000) {
+      for (const [k, v] of buckets) {
+        if (v.resetAt < now) buckets.delete(k);
+      }
+    }
+    const key = `${opts.keyPrefix ?? "rl"}:${req.ip ?? "unknown"}:${req.path}`;
     const b = buckets.get(key);
     if (!b || b.resetAt < now) {
       buckets.set(key, { count: 1, resetAt: now + opts.windowMs });
@@ -80,6 +85,15 @@ export function errorMiddleware(err: unknown, req: Request, res: Response, _next
   }
   if (err instanceof HttpError) {
     res.status(err.status).json({ ok: false, error: { code: err.code, message: err.message, details: err.details, requestId } });
+    return;
+  }
+  const pgCode = (err as { code?: string } | null)?.code;
+  if (pgCode === "22P02") {
+    res.status(400).json({ ok: false, error: { code: "BAD_REQUEST", message: "Invalid identifier format", requestId } });
+    return;
+  }
+  if (pgCode === "23505") {
+    res.status(409).json({ ok: false, error: { code: "CONFLICT", message: "A record with this identifier already exists", requestId } });
     return;
   }
   // eslint-disable-next-line no-console

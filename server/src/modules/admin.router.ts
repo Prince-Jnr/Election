@@ -8,7 +8,7 @@ import { effectivePermissions, PERMISSIONS, ROLE_PERMISSIONS } from "@ewn/permis
 import type { RoleName } from "@ewn/contracts";
 import { writeAudit } from "../lib/audit";
 import { hashPassword } from "../lib/password";
-import { badRequest, forbidden, notFound } from "../lib/errors";
+import { badRequest, conflict, forbidden, notFound } from "../lib/errors";
 
 /** Five core operational roles exposed to administration. */
 export const CORE_ROLES: readonly RoleName[] = [
@@ -174,9 +174,13 @@ adminRouter.post(
       }
     }
 
+    const email = body.email.toLowerCase();
+    const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+    if (existing) throw conflict("An account with this email already exists");
+
     const passwordHash = await hashPassword(body.password);
     const [user] = await db.insert(users).values({
-      email: body.email.toLowerCase(),
+      email,
       passwordHash,
       fullName: body.fullName,
       status: "ACTIVE",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { adminFetch } from "@/lib/admin-api";
+import { adminFetch, adminMutate } from "@/lib/admin-api";
 import { FeatureGate } from "@/components/admin/feature-gate";
 
 interface Party {
@@ -93,19 +93,23 @@ function PartiesAdminContent() {
     };
     try {
       if (modal === "create") {
-        await adminFetch("/elections/parties", { method: "POST", body: JSON.stringify(payload) });
+        await adminMutate("/elections/parties", { method: "POST", body: JSON.stringify(payload) });
       } else {
-        await adminFetch(`/elections/parties/${editId}`, { method: "PATCH", body: JSON.stringify(payload) });
+        await adminMutate(`/elections/parties/${editId}`, { method: "PATCH", body: JSON.stringify(payload) });
       }
       setModal(null); load();
-    } catch { setError("Failed to save."); }
+    } catch (err) { setError(err instanceof Error ? err.message : "Failed to save."); }
     finally { setSaving(false); }
   }
 
   async function del(id: string, name: string) {
     if (!confirm(`Remove "${name}"?`)) return;
-    await adminFetch(`/elections/parties/${id}`, { method: "DELETE" });
-    load();
+    try {
+      await adminMutate(`/elections/parties/${id}`, { method: "DELETE" });
+      load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to delete party");
+    }
   }
 
   const filtered = rows.filter((r) => !search || r.name.toLowerCase().includes(search.toLowerCase()) || r.abbreviation.toLowerCase().includes(search.toLowerCase()));

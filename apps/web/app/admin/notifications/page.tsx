@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { adminFetch } from "@/lib/admin-api";
+import { adminFetch, adminMutate } from "@/lib/admin-api";
 import { FeatureGate } from "@/components/admin/feature-gate";
 
 interface NotificationRow { id: string; title: string; body: string; kind: string; readAt: string | null; createdAt: string; }
@@ -25,8 +25,12 @@ function NotificationsAdminContent() {
   useEffect(() => { load(); }, [load]);
 
   async function markAllRead() {
-    await adminFetch("/notifications/read-all", { method: "POST", body: "{}" });
-    load();
+    try {
+      await adminMutate("/notifications/read-all", { method: "POST", body: "{}" });
+      load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to mark notifications read");
+    }
   }
 
   return (

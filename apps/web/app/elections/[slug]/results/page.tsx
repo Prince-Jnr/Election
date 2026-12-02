@@ -13,7 +13,8 @@ interface Election { id: string; slug: string; name: string; }
 
 export default async function LiveResults({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const election = await apiFetch<Election>(`/elections/slug/${slug}`);
+  const pub = await apiFetch<{ election: Election }>(`/public/elections/${slug}`);
+  const election = pub?.election;
   if (!election) notFound();
   const data = (await apiFetch<PubResults>(`/public/elections/${election.id}/results`)) ?? null;
 

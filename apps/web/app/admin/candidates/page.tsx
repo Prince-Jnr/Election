@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { adminFetch } from "@/lib/admin-api";
+import { adminFetch, adminMutate } from "@/lib/admin-api";
 import { FeatureGate } from "@/components/admin/feature-gate";
 
 interface Party { id: string; name: string; abbreviation: string; color: string | null; }
@@ -95,14 +95,14 @@ function CandidatesAdminContent() {
     };
     try {
       if (modal === "create") {
-        await adminFetch("/elections/candidates", { method: "POST", body: JSON.stringify(payload) });
+        await adminMutate("/elections/candidates", { method: "POST", body: JSON.stringify(payload) });
       } else {
-        await adminFetch(`/elections/candidates/${editId}`, { method: "PATCH", body: JSON.stringify(payload) });
+        await adminMutate(`/elections/candidates/${editId}`, { method: "PATCH", body: JSON.stringify(payload) });
       }
       setModal(null);
       load();
-    } catch {
-      setError("Failed to save. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -110,8 +110,12 @@ function CandidatesAdminContent() {
 
   async function del(id: string, name: string) {
     if (!confirm(`Remove candidate "${name}"? This cannot be undone.`)) return;
-    await adminFetch(`/elections/candidates/${id}`, { method: "DELETE" });
-    load();
+    try {
+      await adminMutate(`/elections/candidates/${id}`, { method: "DELETE" });
+      load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to remove candidate");
+    }
   }
 
   const filtered = candidates.filter((c) =>

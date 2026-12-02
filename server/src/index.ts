@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
 import { loadServerEnv } from "@ewn/config";
 import { createApp } from "./app";
-import { checkDatabase } from "./db";
+import { checkDatabase, pool } from "./db";
 import { hub } from "./realtime/hub";
 import { actorFromToken } from "./lib/auth-context";
 
@@ -48,9 +48,20 @@ async function main() {
   }
   server.listen(env.port, () => {
     // eslint-disable-next-line no-console
-    console.log(`[api] SEMS listening on http://localhost:${env.port}${"/api/v1"}`);
+    console.log(`[api] SEMS (Sandlip Electoral Monitoring System) listening on http://localhost:${env.port}${"/api/v1"}`);
     console.log(`[api] realtime ws at ws://localhost:${env.port}/api/v1/realtime`);
   });
+
+  const shutdown = (signal: string) => {
+    // eslint-disable-next-line no-console
+    console.log(`[api] received ${signal}; shutting down gracefully`);
+    server.close(() => {
+      pool.end().then(() => process.exit(0)).catch(() => process.exit(1));
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
 main().catch((err) => {

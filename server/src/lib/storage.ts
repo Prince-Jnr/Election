@@ -1,6 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, normalize } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { loadServerEnv } from "@ewn/config";
 
 /**
@@ -21,9 +21,10 @@ export class LocalStorageAdapter implements StorageAdapter {
   constructor(private root: string, private baseUrl: string, private secret: string) {}
 
   private safe(key: string): string {
-    const p = normalize(join(this.root, key));
-    if (!p.startsWith(normalize(this.root))) throw new Error("Invalid storage key");
-    return p;
+    const rootResolved = resolve(this.root);
+    const targetResolved = resolve(join(rootResolved, key));
+    if (!targetResolved.startsWith(rootResolved + sep)) throw new Error("Invalid storage key");
+    return targetResolved;
   }
 
   async put(key: string, data: Buffer): Promise<void> {
@@ -64,6 +65,9 @@ export function newStorageKey(prefix: string, fileName: string): string {
 let adapter: StorageAdapter | null = null;
 export function getStorage(): StorageAdapter {
   if (adapter) return adapter;
+  if (env.storageDriver === "s3") {
+    throw new Error("STORAGE_DRIVER=s3 is configured, but no S3 SDK adapter is installed. Use STORAGE_DRIVER=local with a persistent volume or wire S3StorageAdapter.");
+  }
   adapter = new LocalStorageAdapter(env.storageLocalDir, env.publicBaseUrl, env.jwtSecret);
   return adapter;
 }

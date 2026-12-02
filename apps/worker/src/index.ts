@@ -44,11 +44,20 @@ async function recomputeAggregates(client: pg.PoolClient, _electionId: string | 
 async function main(): Promise<void> {
   // eslint-disable-next-line no-console
   console.log("[worker] started; draining outbox every 2s");
-  // eslint-disable-next-line no-constant-condition
-  while (true) {
+  let stopping = false;
+  const stop = (sig: string) => {
+    // eslint-disable-next-line no-console
+    console.log(`[worker] received ${sig}; stopping`);
+    stopping = true;
+  };
+  process.on("SIGTERM", () => stop("SIGTERM"));
+  process.on("SIGINT", () => stop("SIGINT"));
+
+  while (!stopping) {
     const n = await drainOutbox();
-    if (n === 0) await new Promise((r) => setTimeout(r, 2000));
+    if (n === 0 && !stopping) await new Promise((r) => setTimeout(r, 2000));
   }
+  await pool.end();
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
