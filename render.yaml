@@ -1,0 +1,60 @@
+# Render Blueprint — Push to GitHub, connect repo on render.com -> Blueprints -> Apply.
+# Automatically provisions PostgreSQL, auto-migrates PostGIS + schema, seeds 5 core roles,
+# creates your Platform Owner account, and launches API + Web with zero manual Postgres steps.
+
+databases:
+  - name: sems-db
+    plan: free
+    databaseName: election_watch
+    user: postgres
+
+services:
+  - type: web
+    name: sems-api
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --prod=false && pnpm --filter @ewn/server typecheck
+    startCommand: pnpm --filter @ewn/server start
+    healthCheckPath: /api/v1/system/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sems-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        fromService:
+          type: web
+          name: sems-web
+          property: host
+      - key: PUBLIC_BASE_URL
+        fromService:
+          type: web
+          name: sems-api
+          property: host
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_NAME
+        value: Prince Isaac Israel
+      - key: ADMIN_PASSWORD
+        sync: false
+
+  - type: web
+    name: sems-web
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --prod=false && pnpm --filter @ewn/web build
+    startCommand: pnpm --filter @ewn/web start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_BASE_URL
+        fromService:
+          type: web
+          name: sems-api
+          property: host

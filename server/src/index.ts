@@ -3,6 +3,7 @@ import { WebSocketServer } from "ws";
 import { loadServerEnv } from "@ewn/config";
 import { createApp } from "./app";
 import { checkDatabase, pool } from "./db";
+import { ensureDatabaseReady } from "./db/init";
 import { hub } from "./realtime/hub";
 import { actorFromToken } from "./lib/auth-context";
 
@@ -38,6 +39,10 @@ if (env.realtimeEnabled) {
 }
 
 async function main() {
+  await ensureDatabaseReady().catch((err) => {
+    // eslint-disable-next-line no-console
+    console.error("[db:init] warning:", err);
+  });
   const dbStatus = await checkDatabase();
   if (!dbStatus.ok) {
     // eslint-disable-next-line no-console

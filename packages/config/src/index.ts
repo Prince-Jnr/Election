@@ -78,13 +78,17 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     corsOrigins: (env.CORS_ORIGINS ?? "http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,http://127.0.0.1:3001")
       .split(",")
       .map((s) => s.trim().replace(/\/$/, ""))
-      .filter(Boolean),
+      .filter(Boolean)
+      .map((s) => (s.startsWith("http://") || s.startsWith("https://") ? s : `https://${s}`)),
     storageDriver: env.STORAGE_DRIVER === "s3" ? "s3" : "local",
     storageLocalDir: env.STORAGE_LOCAL_DIR ?? ".storage/evidence",
     s3Bucket: env.S3_BUCKET,
     s3Region: env.S3_REGION,
     s3Endpoint: env.S3_ENDPOINT,
-    publicBaseUrl: env.PUBLIC_BASE_URL ?? `http://localhost:${env.PORT ?? 4000}`,
+    publicBaseUrl: (() => {
+      const raw = (env.PUBLIC_BASE_URL ?? `http://localhost:${env.PORT ?? 4000}`).trim().replace(/\/$/, "");
+      return raw.startsWith("http://") || raw.startsWith("https://") ? raw : `https://${raw}`;
+    })(),
     realtimeEnabled: env.REALTIME_ENABLED !== "false",
     logLevel: env.LOG_LEVEL ?? "info",
   };

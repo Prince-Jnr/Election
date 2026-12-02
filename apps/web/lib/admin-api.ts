@@ -1,6 +1,10 @@
 "use client";
 
-const getApi = () => `${(process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000").replace(/\/$/, "")}/api/v1`;
+const getApi = () => {
+  const raw = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000").trim().replace(/\/$/, "");
+  const base = raw.startsWith("http://") || raw.startsWith("https://") ? raw : `https://${raw}`;
+  return `${base}/api/v1`;
+};
 
 export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T | null> {
   const token = typeof localStorage !== "undefined" ? localStorage.getItem("ewn.accessToken") : null;
