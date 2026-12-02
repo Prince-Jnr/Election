@@ -29,6 +29,16 @@ function resolveMigrationsDir(): string {
   return candidates[0]!;
 }
 
+function describeDbTarget(): string {
+  const raw = process.env.DATABASE_URL ?? "";
+  try {
+    const u = new URL(raw);
+    return `${u.hostname}:${u.port || "5432"}${u.pathname} (ssl=${process.env.DATABASE_SSL === "true" || /sslmode=require|\.render\.com/i.test(raw)})`;
+  } catch {
+    return raw ? "<invalid DATABASE_URL>" : "<unset DATABASE_URL>";
+  }
+}
+
 /**
  * Automatically ensures PostgreSQL + PostGIS migrations, core 5 RBAC roles,
  * and an initial Platform Owner (when ADMIN_EMAIL + ADMIN_PASSWORD are provided)
@@ -37,20 +47,23 @@ function resolveMigrationsDir(): string {
 export async function ensureDatabaseReady(): Promise<void> {
   if (process.env.AUTO_MIGRATE === "false") return;
 
-  // Retry briefly in case DB container is still warming up
+  // Retry briefly in case DB container / private DNS is still warming up
   let connected = false;
+  let lastErr: unknown;
   for (let attempt = 1; attempt <= 10; attempt++) {
     try {
       await pool.query("SELECT 1");
       connected = true;
       break;
-    } catch {
+    } catch (err) {
+      lastErr = err;
       if (attempt < 10) await new Promise((r) => setTimeout(r, 2000));
     }
   }
   if (!connected) {
+    const errMsg = lastErr instanceof Error ? `${(lastErr as { code?: string }).code ?? "ERR"}: ${lastErr.message}` : String(lastErr);
     // eslint-disable-next-line no-console
-    console.warn("[db:init] database unreachable at startup; skipping auto-migrate");
+    console.warn(`[db:init] database unreachable at startup (${describeDbTarget()}) -> ${errMsg}`);
     return;
   }
 
