@@ -6,7 +6,7 @@ databases:
   - name: sems-db
     plan: free
     databaseName: election_watch
-    user: postgres
+    postgresMajorVersion: "16"
 
 services:
   - type: web
@@ -19,24 +19,12 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 4000
       - key: DATABASE_URL
         fromDatabase:
           name: sems-db
           property: connectionString
       - key: JWT_SECRET
         generateValue: true
-      - key: CORS_ORIGINS
-        fromService:
-          type: web
-          name: sems-web
-          property: host
-      - key: PUBLIC_BASE_URL
-        fromService:
-          type: web
-          name: sems-api
-          property: host
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_NAME
@@ -54,6 +42,8 @@ services:
       - key: NODE_ENV
         value: production
       - key: NEXT_PUBLIC_API_BASE_URL
+        value: same-origin
+      - key: API_INTERNAL_URL
         fromService:
           type: web
           name: sems-api

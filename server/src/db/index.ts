@@ -4,12 +4,17 @@ import { loadServerEnv } from "@ewn/config";
 import * as schema from "./schema";
 
 const env = loadServerEnv();
+const needsSsl =
+  process.env.DATABASE_SSL === "true" ||
+  /[?&]sslmode=require/i.test(env.databaseUrl) ||
+  /\.render\.com/i.test(env.databaseUrl);
 
 export const pool = new pg.Pool({
   connectionString: env.databaseUrl,
   max: 20,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
+  ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
 });
 
 export const db = drizzle(pool, { schema });

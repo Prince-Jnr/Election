@@ -86,7 +86,7 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     s3Region: env.S3_REGION,
     s3Endpoint: env.S3_ENDPOINT,
     publicBaseUrl: (() => {
-      const raw = (env.PUBLIC_BASE_URL ?? `http://localhost:${env.PORT ?? 4000}`).trim().replace(/\/$/, "");
+      const raw = (env.PUBLIC_BASE_URL ?? env.RENDER_EXTERNAL_URL ?? `http://localhost:${env.PORT ?? 4000}`).trim().replace(/\/$/, "");
       return raw.startsWith("http://") || raw.startsWith("https://") ? raw : `https://${raw}`;
     })(),
     realtimeEnabled: env.REALTIME_ENABLED !== "false",

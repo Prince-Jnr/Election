@@ -1,14 +1,9 @@
 "use client";
 
-const getApi = () => {
-  const raw = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000").trim().replace(/\/$/, "");
-  const base = raw.startsWith("http://") || raw.startsWith("https://") ? raw : `https://${raw}`;
-  return `${base}/api/v1`;
-};
+import { API } from "./api";
 
 export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T | null> {
   const token = typeof localStorage !== "undefined" ? localStorage.getItem("ewn.accessToken") : null;
-  const API = getApi();
   try {
     const res = await fetch(`${API}${path}`, {
       ...init,
@@ -28,7 +23,6 @@ export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T
 
 export async function adminMutate<T>(path: string, init: RequestInit): Promise<T> {
   const token = typeof localStorage !== "undefined" ? localStorage.getItem("ewn.accessToken") : null;
-  const API = getApi();
   const res = await fetch(`${API}${path}`, {
     ...init,
     headers: {
