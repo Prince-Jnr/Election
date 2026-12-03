@@ -2,6 +2,13 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { adminFetch, adminMutate } from "@/lib/admin-api";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type ElectionStatus = "DRAFT" | "PREPARATION" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "COMPLETED" | "ARCHIVED";
 type ElectionType = "PRESIDENTIAL" | "GUBERNATORIAL" | "SENATORIAL" | "HOUSE_OF_REPS" | "STATE_ASSEMBLY" | "LOCAL_GOVERNMENT" | "BY_ELECTION" | "REFERENDUM";
@@ -166,14 +173,24 @@ export default function ElectionsAdmin() {
           onChange={(e) => setSearch(e.target.value)}
           className="rounded-lg border border-[#1B2C52] bg-[#0B1B3A] px-3 py-2 text-sm text-white placeholder-[#4B6490] focus:border-[#155EEF] focus:outline-none w-56"
         />
-        <select
+        <Select
           value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-          className="rounded-lg border border-[#1B2C52] bg-[#0B1B3A] px-3 py-2 text-sm text-white focus:border-[#155EEF] focus:outline-none"
+          onValueChange={(value) => {
+            if (value !== null) setFilterStatus(value);
+          }}
         >
-          <option value="ALL">All statuses</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+          <SelectTrigger className="h-auto min-w-36 border-[#1B2C52] bg-[#0B1B3A] px-3 py-2 text-white hover:bg-[#0E2350] focus-visible:border-[#155EEF] focus-visible:ring-[#155EEF]/50 dark:bg-[#0B1B3A] [&_svg]:text-[#9FB0CE]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="border border-[#1B2C52] bg-[#0B1B3A] text-white">
+            <SelectItem value="ALL" className="focus:bg-[#0E2350] focus:text-white data-[highlighted]:bg-[#0E2350] data-[highlighted]:text-white">All statuses</SelectItem>
+            {STATUSES.map((s) => (
+              <SelectItem key={s} value={s} className="focus:bg-[#0E2350] focus:text-white data-[highlighted]:bg-[#0E2350] data-[highlighted]:text-white">
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="rounded-xl bg-[#0B1B3A] border border-[#1B2C52] overflow-hidden">
@@ -261,21 +278,44 @@ export default function ElectionsAdmin() {
 
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Type">
-                  <select value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as ElectionType }))}
-                    className="w-full rounded-lg border border-[#1B2C52] bg-[#091C42] px-3 py-2.5 text-sm text-white focus:border-[#155EEF] focus:outline-none">
-                    {ELECTION_TYPES.map((t) => <option key={t} value={t}>{t.replace(/_/g, " ")}</option>)}
-                  </select>
+                  <Select
+                    value={form.type}
+                    onValueChange={(value) => {
+                      if (value !== null) setForm((f) => ({ ...f, type: value as ElectionType }));
+                    }}
+                  >
+                    <SelectTrigger className="h-auto w-full border-[#1B2C52] bg-[#091C42] px-3 py-2.5 text-white hover:bg-[#0B1B3A] focus-visible:border-[#155EEF] focus-visible:ring-[#155EEF]/50 dark:bg-[#091C42] [&_svg]:text-[#9FB0CE]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="border border-[#1B2C52] bg-[#0B1B3A] text-white">
+                      {ELECTION_TYPES.map((t) => (
+                        <SelectItem key={t} value={t} className="focus:bg-[#0E2350] focus:text-white data-[highlighted]:bg-[#0E2350] data-[highlighted]:text-white">
+                          {t.replace(/_/g, " ")}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
                 <Field label="Status">
-                  <select
+                  <Select
                     value={form.status}
-                    onChange={(e) => {
-                      const next = e.target.value as ElectionStatus;
+                    onValueChange={(value) => {
+                      if (value === null) return;
+                      const next = value as ElectionStatus;
                       setForm((f) => ({ ...f, status: next, isPublished: next === "ACTIVE" ? true : f.isPublished }));
                     }}
-                    className="w-full rounded-lg border border-[#1B2C52] bg-[#091C42] px-3 py-2.5 text-sm text-white focus:border-[#155EEF] focus:outline-none">
-                    {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                  >
+                    <SelectTrigger className="h-auto w-full border-[#1B2C52] bg-[#091C42] px-3 py-2.5 text-white hover:bg-[#0B1B3A] focus-visible:border-[#155EEF] focus-visible:ring-[#155EEF]/50 dark:bg-[#091C42] [&_svg]:text-[#9FB0CE]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="border border-[#1B2C52] bg-[#0B1B3A] text-white">
+                      {STATUSES.map((s) => (
+                        <SelectItem key={s} value={s} className="focus:bg-[#0E2350] focus:text-white data-[highlighted]:bg-[#0E2350] data-[highlighted]:text-white">
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
               </div>
 
