@@ -40,14 +40,14 @@ export default async function ElectionsPage() {
     <PublicShell>
       <div className="space-y-10">
         <div>
-          <h1 className="text-3xl font-bold text-[#06142F]">Election directory</h1>
-          <p className="mt-2 text-slate-500">
+          <h1 className="text-3xl font-bold text-[#06142F] dark:text-[#e6eee6]">Election directory</h1>
+          <p className="mt-2 text-slate-500 dark:text-[#a0b0a2]">
             All published elections monitored by SEMS.
           </p>
         </div>
 
         {elections.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-[0_10px_30px_rgba(15,23,42,0.10)] dark:border-[#2b3b2e] dark:bg-[#141f17] dark:shadow-[0_12px_32px_rgba(0,0,0,0.42)]">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F4F7FC]">
               <svg className="h-7 w-7 text-[#155EEF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -65,7 +65,7 @@ export default async function ElectionsPage() {
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
                   {section.items.map((e) => (
-                    <div key={e.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition-shadow">
+                    <div key={e.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_10px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_16px_36px_rgba(15,23,42,0.16)] transition-shadow dark:border-[#2b3b2e] dark:bg-[#141f17] dark:shadow-[0_12px_32px_rgba(0,0,0,0.42)] dark:hover:shadow-[0_16px_38px_rgba(0,0,0,0.52)]">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLOR[e.status] ?? "bg-slate-100 text-slate-500"}`}>

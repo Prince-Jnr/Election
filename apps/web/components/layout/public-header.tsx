@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const NAV = [
   { href: "/elections", label: "Elections" },
@@ -18,18 +19,11 @@ export function PublicHeader() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 backdrop-blur-sm shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+    <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 backdrop-blur-sm shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:border-[#2b3b2e] dark:bg-[#141f17]/95 dark:shadow-[0_1px_8px_rgba(0,0,0,0.35)]">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-3">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2.5 group" aria-label="SEMS home">
-          <Image
-            src="/brand/sems-horizontal-light.svg"
-            alt="SEMS"
-            width={160}
-            height={70}
-            className="h-11 w-auto"
-            priority
-          />
+        <Link href="/" className="group flex items-center rounded-lg dark:bg-white dark:px-2 dark:py-0.5" aria-label="SEMS home">
+          <Image src="/brand/sems-horizontal-light.svg" alt="SEMS" width={160} height={70} className="h-11 w-auto" priority />
         </Link>
 
         {/* Desktop nav */}
@@ -43,7 +37,7 @@ export function PublicHeader() {
                 className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
                   active
                     ? "bg-[#F4F7FC] text-[#155EEF]"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-[#06142F]"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-[#06142F] dark:text-[#a0b0a2] dark:hover:bg-[#1b2a1e] dark:hover:text-[#e6eee6]"
                 }`}
                 aria-current={active ? "page" : undefined}
               >
@@ -55,6 +49,7 @@ export function PublicHeader() {
 
         {/* Right actions */}
         <div className="flex items-center gap-2">
+          <ThemeToggle variant="header" />
           <Link
             href="/auth"
             className="rounded-lg bg-[#06142F] px-4 py-2 text-sm font-semibold text-white hover:bg-[#091C42] transition-colors shadow-sm"

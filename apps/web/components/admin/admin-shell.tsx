@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { API } from "@/lib/api";
 import { ADMIN_FEATURES, type AdminFeatureKey } from "@/lib/admin-features";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 type NavItem = { href: string; label: string; icon: React.ReactNode; group: string; feature: AdminFeatureKey };
 
@@ -184,6 +185,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <div className="flex items-center gap-3">
+            <ThemeToggle variant="header" />
             <Link href="/" className="hidden rounded-lg px-3 py-1.5 text-xs font-medium text-[#4B6490] hover:text-white hover:bg-[#0E2350] transition-colors sm:block" target="_blank">
               ↗ Public site
             </Link>

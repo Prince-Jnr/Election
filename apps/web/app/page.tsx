@@ -34,7 +34,7 @@ export default async function Home() {
   ];
 
   return (
-    <div className="flex min-h-dvh flex-col bg-white">
+    <div className="flex min-h-dvh flex-col bg-white dark:bg-[#0d1510]">
       <PublicHeader />
       <main className="flex-1">
 
@@ -78,7 +78,7 @@ export default async function Home() {
 
         {/* ── Live snapshot ──────────────────────────────── */}
         {active ? (
-          <section className="bg-[#F4F7FC] border-b border-slate-200">
+          <section className="bg-[#F4F7FC] border-b border-slate-200 dark:bg-[#0d1510] dark:border-[#2b3b2e]">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10">
               <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div>
@@ -96,9 +96,9 @@ export default async function Home() {
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {stats.map((s) => (
-                  <div key={s.label} className="rounded-xl bg-white border border-slate-200 p-5 shadow-sm">
-                    <div className="text-xs font-semibold uppercase tracking-widest text-slate-400">{s.label}</div>
-                    <div className="mt-2 text-2xl font-bold text-[#06142F]">{s.value}</div>
+                  <div key={s.label} className="rounded-xl bg-white border border-slate-200 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.10)] dark:bg-[#141f17] dark:border-[#2b3b2e] dark:shadow-[0_12px_32px_rgba(0,0,0,0.42)]">
+                    <div className="text-xs font-semibold uppercase tracking-widest text-slate-400 dark:text-[#a0b0a2]">{s.label}</div>
+                    <div className="mt-2 text-2xl font-bold text-[#06142F] dark:text-[#e6eee6]">{s.value}</div>
                   </div>
                 ))}
               </div>
@@ -140,22 +140,22 @@ export default async function Home() {
         )}
 
         {/* ── Feature grid ───────────────────────────────── */}
-        <section className="bg-white py-16 md:py-20">
+        <section className="bg-white py-16 md:py-20 dark:bg-[#0d1510]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="text-center max-w-2xl mx-auto mb-12">
-              <h2 className="text-3xl font-bold text-[#06142F]">One connected platform</h2>
-              <p className="mt-3 text-slate-500 leading-relaxed">
+              <h2 className="text-3xl font-bold text-[#06142F] dark:text-[#e6eee6]">One connected platform</h2>
+              <p className="mt-3 text-slate-500 leading-relaxed dark:text-[#a0b0a2]">
                 From field observation to public transparency — every step in one system.
               </p>
             </div>
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map((f) => (
-                <div key={f.title} className="group rounded-2xl border border-slate-100 bg-[#F4F7FC] p-6 hover:border-[#155EEF]/20 hover:shadow-md transition-all">
+                <div key={f.title} className="group rounded-2xl border border-slate-100 bg-[#F4F7FC] p-6 shadow-[0_10px_28px_rgba(15,23,42,0.09)] hover:border-[#155EEF]/20 hover:shadow-[0_16px_36px_rgba(15,23,42,0.16)] transition-all dark:border-[#2b3b2e] dark:bg-[#141f17] dark:shadow-[0_12px_32px_rgba(0,0,0,0.42)] dark:hover:border-[#6f9c73]/40 dark:hover:shadow-[0_16px_38px_rgba(0,0,0,0.52)]">
                   <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     {f.icon}
                   </div>
-                  <h3 className="font-semibold text-[#06142F]">{f.title}</h3>
-                  <p className="mt-2 text-sm text-slate-500 leading-relaxed">{f.description}</p>
+                  <h3 className="font-semibold text-[#06142F] dark:text-[#e6eee6]">{f.title}</h3>
+                  <p className="mt-2 text-sm text-slate-500 leading-relaxed dark:text-[#a0b0a2]">{f.description}</p>
                 </div>
               ))}
             </div>
