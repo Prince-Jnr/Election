@@ -151,7 +151,7 @@ export default async function Home() {
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map((f) => (
                 <div key={f.title} className="group rounded-2xl border border-slate-100 bg-[#F4F7FC] p-6 hover:border-[#155EEF]/20 hover:shadow-md transition-all">
-                  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#155EEF]/10 text-[#155EEF]">
+                  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     {f.icon}
                   </div>
                   <h3 className="font-semibold text-[#06142F]">{f.title}</h3>

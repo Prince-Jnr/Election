@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ThemeToggle } from "@/components/theme-toggle";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,8 +16,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
-      <body className="min-h-full flex flex-col bg-[#F4F7FC] text-[#06142F]" suppressHydrationWarning>{children}</body>
+    <html lang="en" data-theme="light" className="h-full antialiased" suppressHydrationWarning>
+      <body className="min-h-full flex flex-col bg-[#F4F7FC] text-[#06142F]" suppressHydrationWarning>
+        {children}
+        <ThemeToggle />
+      </body>
     </html>
   );
 }
