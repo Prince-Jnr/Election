@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { API } from "@/lib/api";
+import { adminFetch } from "@/lib/admin-api";
 import { ADMIN_FEATURES, type AdminFeatureKey } from "@/lib/admin-features";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -55,29 +55,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [sideOpen, setSideOpen] = useState(false);
 
   useEffect(() => {
-    const token = typeof localStorage !== "undefined" ? localStorage.getItem("ewn.accessToken") : null;
-    if (!token) {
-      Promise.resolve().then(() => {
-        setAuthState("denied");
-        router.replace("/auth?mode=admin");
-      });
-      return;
-    }
-
-    fetch(`${API}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
-      .then(({ ok, json }) => {
-        if (!ok || !json?.ok || !json.data) {
-          localStorage.removeItem("ewn.accessToken");
-          localStorage.removeItem("ewn.refreshToken");
-          localStorage.removeItem("ewn.user");
+    let active = true;
+    adminFetch<{ fullName?: string; email?: string; roles?: string[] }>("/auth/me")
+      .then((me) => {
+        if (!active) return;
+        if (!me) {
           setAuthState("denied");
           router.replace("/auth?mode=admin");
           return;
         }
-        const me = json.data as { fullName?: string; email?: string; roles?: string[] };
         const roles = me.roles ?? [];
         const hasAdminAccess = roles.some((r) => ADMIN_ROLES.has(r));
         if (!hasAdminAccess) {
@@ -90,24 +76,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         setAuthState("authorized");
       })
       .catch(() => {
-        // Fallback to cached user if API temporarily unreachable while checking
-        const raw = localStorage.getItem("ewn.user");
-        if (raw) {
-          try {
-            const cached = JSON.parse(raw) as { fullName?: string; email?: string; roles?: string[] };
-            if (cached.roles?.some((r) => ADMIN_ROLES.has(r))) {
-              setUser(cached);
-              setAuthState("authorized");
-              return;
-            }
-          } catch { /* ignore */ }
-        }
+        if (!active) return;
         setAuthState("denied");
         router.replace("/auth?mode=admin");
       });
+    return () => { active = false; };
   }, [router]);
 
-  const signOut = () => { localStorage.clear(); router.push("/auth?mode=admin"); };
+  const signOut = async () => {
+    try {
+      await fetch("/api/v1/auth/logout", { method: "POST" });
+    } finally {
+      localStorage.clear();
+      router.replace("/auth");
+    }
+  };
 
   if (authState !== "authorized") {
     return (
@@ -186,9 +169,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-3">
             <ThemeToggle variant="header" />
-            <Link href="/" className="hidden rounded-lg px-3 py-1.5 text-xs font-medium text-[#4B6490] hover:text-white hover:bg-[#0E2350] transition-colors sm:block" target="_blank">
-              ↗ Public site
-            </Link>
             <div className="text-xs font-medium text-[#9FB0CE] hidden sm:block">{user?.fullName ?? "Administrator"}</div>
             <button onClick={signOut} className="rounded-lg border border-[#1B2C52] px-3 py-1.5 text-xs font-medium text-[#9FB0CE] hover:text-white hover:border-[#2878FF] transition-colors">
               Sign out

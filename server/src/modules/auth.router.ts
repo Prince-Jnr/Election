@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { and, eq, isNull } from "drizzle-orm";
-import { loginSchema, refreshSchema, registerObserverSchema, type RoleName, type SessionUser } from "@ewn/contracts";
+import { loginSchema, refreshSchema, type RoleName, type SessionUser } from "@ewn/contracts";
 import { effectivePermissions } from "@ewn/permissions";
 import { db } from "../db";
 import { observerProfiles, roles, sessions, userRoles, userScopeAssignments, users, authEvents } from "../db/schema";
-import { asyncHandler, authenticate, ok, created, rateLimit, requirePermission } from "../lib/http";
-import { badRequest, conflict, unauthorized } from "../lib/errors";
-import { hashPassword, verifyPassword, hashToken } from "../lib/password";
+import { asyncHandler, authenticate, ok, rateLimit, requirePermission } from "../lib/http";
+import { badRequest, unauthorized } from "../lib/errors";
+import { verifyPassword, hashToken } from "../lib/password";
 import { generateOpaqueToken, signAccessToken } from "../lib/jwt";
 import { loadServerEnv } from "@ewn/config";
 import { writeAudit } from "../lib/audit";
@@ -46,7 +46,14 @@ async function issueSession(userId: string, sessionUser: SessionUser, req: { ip?
     expiresAt: new Date(Date.now() + env.jwtRefreshTtlSeconds * 1000),
   });
   const accessToken = signAccessToken({ sub: userId, email: sessionUser.email, roles: roleNames, permissions: sessionUser.permissions, sid: sessionId });
-  return { accessToken, refreshToken, tokenType: "Bearer" as const, expiresInSeconds: env.jwtAccessTtlSeconds, user: sessionUser };
+  return {
+    accessToken,
+    refreshToken,
+    tokenType: "Bearer" as const,
+    expiresInSeconds: env.jwtAccessTtlSeconds,
+    refreshExpiresInSeconds: env.jwtRefreshTtlSeconds,
+    user: sessionUser,
+  };
 }
 
 // ---------- login ----------
@@ -98,7 +105,14 @@ authRouter.post(
     await db.update(sessions).set({ refreshTokenHash: hashToken(newRefresh), expiresAt: new Date(Date.now() + env.jwtRefreshTtlSeconds * 1000) }).where(eq(sessions.id, session.id));
     const sessionUser = await buildSessionUser(session.userId);
     const accessToken = signAccessToken({ sub: session.userId, email: sessionUser.email, roles: sessionUser.roles, permissions: sessionUser.permissions, sid: session.id });
-    ok(res, { accessToken, refreshToken: newRefresh, tokenType: "Bearer", expiresInSeconds: env.jwtAccessTtlSeconds, user: sessionUser });
+    ok(res, {
+      accessToken,
+      refreshToken: newRefresh,
+      tokenType: "Bearer",
+      expiresInSeconds: env.jwtAccessTtlSeconds,
+      refreshExpiresInSeconds: env.jwtRefreshTtlSeconds,
+      user: sessionUser,
+    });
   }),
 );
 
@@ -145,35 +159,6 @@ authRouter.get(
   authenticate,
   asyncHandler(async (req, res) => {
     ok(res, await buildSessionUser(req.actor.id));
-  }),
-);
-
-// ---------- observer self-registration ----------
-authRouter.post(
-  "/register-observer",
-  rateLimit({ windowMs: 60_000, max: 5, keyPrefix: "register" }),
-  asyncHandler(async (req, res) => {
-    const input = registerObserverSchema.parse(req.body);
-    const email = input.email.toLowerCase();
-    const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-    if (existing) throw conflict("An account with this email already exists");
-
-    const passwordHash = await hashPassword(input.password);
-    const [user] = await db.insert(users).values({ email, passwordHash, fullName: input.fullName, phone: input.phone ?? null, status: "PENDING" }).returning();
-    if (!user) throw badRequest("Could not create user");
-
-    // assign OBSERVER role
-    const [observerRole] = await db.select().from(roles).where(eq(roles.name, "OBSERVER")).limit(1);
-    if (observerRole) await db.insert(userRoles).values({ userId: user.id, roleId: observerRole.id });
-
-    const observerCode = `EWN-OBS-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    const [observer] = await db
-      .insert(observerProfiles)
-      .values({ userId: user.id, observerCode, status: "PENDING", organization: input.organization ?? null, stateId: input.stateId ?? null, lgaId: input.lgaId ?? null })
-      .returning();
-
-    await writeAudit({ actor: null, action: "observer.registered", targetType: "observer", targetId: observer?.id, metadata: { email } });
-    created(res, { userId: user.id, observerId: observer?.id, observerCode, status: "PENDING", message: "Account created; awaiting administrator activation." });
   }),
 );
 

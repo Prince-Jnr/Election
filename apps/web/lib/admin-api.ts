@@ -1,15 +1,18 @@
 "use client";
 
-import { API } from "./api";
+const API_PROXY = "/api/v1";
+
+function proxyUrl(path: string): string {
+  return `${API_PROXY}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T | null> {
-  const token = typeof localStorage !== "undefined" ? localStorage.getItem("ewn.accessToken") : null;
   try {
-    const res = await fetch(`${API}${path}`, {
+    const res = await fetch(proxyUrl(path), {
       ...init,
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(init?.headers as Record<string, string> | undefined),
       },
     });
@@ -22,12 +25,11 @@ export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T
 }
 
 export async function adminMutate<T>(path: string, init: RequestInit): Promise<T> {
-  const token = typeof localStorage !== "undefined" ? localStorage.getItem("ewn.accessToken") : null;
-  const res = await fetch(`${API}${path}`, {
+  const res = await fetch(proxyUrl(path), {
     ...init,
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers as Record<string, string> | undefined),
     },
   });

@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SEMS",
-  description:
-    "SEMS — National Electoral Monitoring, Intelligence and Live Results Platform.",
+  title: "SEMS | Electoral Monitoring Administration",
+  description: "SEMS electoral monitoring administration platform.",
   keywords: ["SEMS", "electoral monitoring", "Nigeria", "live results", "transparency"],
+  robots: { index: false, follow: false },
   icons: {
     icon: "/brand/sems-icon-navy.svg",
     shortcut: "/brand/sems-icon-navy.svg",

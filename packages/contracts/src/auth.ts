@@ -22,17 +22,6 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export const registerObserverSchema = z.object({
-  fullName: z.string().min(2).max(200),
-  email: z.string().email().max(255),
-  phone: z.string().max(32).optional(),
-  password: z.string().min(8).max(200),
-  organization: z.string().max(200).optional(),
-  stateId: z.string().uuid().optional(),
-  lgaId: z.string().uuid().optional(),
-});
-export type RegisterObserverInput = z.infer<typeof registerObserverSchema>;
-
 export const sessionUserSchema = z.object({
   id: z.string().uuid(),
   email: z.string(),
@@ -58,6 +47,7 @@ export const authTokenPairSchema = z.object({
   refreshToken: z.string(),
   tokenType: z.literal("Bearer"),
   expiresInSeconds: z.number(),
+  refreshExpiresInSeconds: z.number(),
   user: sessionUserSchema,
 });
 export type AuthTokenPair = z.infer<typeof authTokenPairSchema>;

@@ -1,17 +1,16 @@
 # API reference
 
-Base: `/api/v1`. Envelope: `{ ok:true, data }` | `{ ok:false, error:{ code, message, details?, requestId? } }`. Pagination `{items,total,page,pageSize,totalPages}`. Auth: `Authorization: Bearer <accessToken>`. CSRF: token-header auth + SameSite; no cookies. Rate-limited. Correct HTTP status codes. OpenAPI-style listing below (illustrative).
+Base: `/api/v1`. Envelope: `{ ok:true, data }` | `{ ok:false, error:{ code, message, details?, requestId? } }`. Pagination `{items,total,page,pageSize,totalPages}`. Direct API clients use `Authorization: Bearer <accessToken>` and receive token pairs. The web app's same-origin proxy stores access and refresh tokens in HttpOnly, SameSite=Lax cookies (Secure in production) and omits tokens from browser-visible JSON. Rate-limited. Correct HTTP status codes. OpenAPI-style listing below (illustrative).
 
 ## System
 - `GET /system/health` · `GET /system/ready` · `GET /system/version`
 
 ## Auth
-- `POST /auth/login` `{email,password,mfaToken?,deviceName?,devicePlatform?}` → token pair + user
-- `POST /auth/refresh` `{refreshToken}` → rotated pair
+- `POST /auth/login` `{email,password,mfaToken?,deviceName?,devicePlatform?}` → token pair + user (`expiresInSeconds`, `refreshExpiresInSeconds`)
+- `POST /auth/refresh` `{refreshToken}` → rotated pair; refresh lifetime is returned as `refreshExpiresInSeconds`
 - `POST /auth/logout`
 - `POST /auth/sessions/:id/revoke` · `GET /auth/sessions`
 - `GET /auth/me`
-- `POST /auth/register-observer`
 - `POST /auth/observers/:id/activate`
 
 ## Elections

@@ -15,17 +15,21 @@ export default function ObserverHome() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const token = typeof localStorage !== "undefined" ? localStorage.getItem("ewn.accessToken") : null;
-    if (!token) {
-      router.replace("/auth");
-      return;
-    }
-    const raw = localStorage.getItem("ewn.user");
-    adminFetch<Assignment[]>("/observers/me/assignments").then((x) => {
-      if (raw) { try { setUser(JSON.parse(raw)); } catch { /* */ } }
-      setAssignments(x ?? []);
+    let active = true;
+    Promise.all([
+      adminFetch<Assignment[]>("/observers/me/assignments"),
+      adminFetch<{ fullName?: string; email?: string; roles?: string[] }>("/auth/me"),
+    ]).then(([assignments, currentUser]) => {
+      if (!active) return;
+      if (!currentUser) {
+        router.replace("/auth");
+        return;
+      }
+      setUser(currentUser);
+      setAssignments(assignments ?? []);
       setReady(true);
     });
+    return () => { active = false; };
   }, [router]);
 
   if (!ready) return null;
@@ -41,7 +45,14 @@ export default function ObserverHome() {
           <div className="flex items-center gap-3">
             <span className="text-xs text-slate-500 hidden sm:inline">{user?.fullName}</span>
             <button
-              onClick={() => { localStorage.clear(); router.push("/auth"); }}
+              onClick={async () => {
+                try {
+                  await fetch("/api/v1/auth/logout", { method: "POST" });
+                } finally {
+                  localStorage.clear();
+                  router.replace("/auth");
+                }
+              }}
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
             >
               Sign out

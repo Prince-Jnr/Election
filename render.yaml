@@ -47,4 +47,4 @@ services:
         fromService:
           type: web
           name: sems-api
-          property: host
+          property: hostport
