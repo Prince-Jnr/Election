@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { electionStatusSchema, electionTypeSchema } from "@ewn/contracts";
 import { db } from "../db";
-import { candidateContestAssignments, candidates, contests, electionParties, electionStatusHistory, elections, politicalParties } from "../db/schema";
+import { candidateContestAssignments, candidates, contests, electionParties, electionStatusHistory, elections, politicalParties, resultAggregateVersions } from "../db/schema";
 import { asyncHandler, authenticate, created, ok, requirePermission } from "../lib/http";
 import { notFound, badRequest } from "../lib/errors";
 import { writeAudit } from "../lib/audit";
@@ -278,6 +278,34 @@ electionsRouter.patch(
     if (!row) throw notFound("Election not found");
     await writeAudit({ actor: req.actor, action: "election.updated", targetType: "election", targetId: id, after: row, ip: req.ip });
     ok(res, row);
+  }),
+);
+
+electionsRouter.delete(
+  "/:id",
+  authenticate,
+  requirePermission("elections:delete"),
+  asyncHandler(async (req, res) => {
+    const id = req.params.id!;
+    const deletedElection = await db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(elections).where(eq(elections.id, id)).limit(1);
+      if (!existing) throw notFound("Election not found");
+
+      await tx.delete(resultAggregateVersions).where(eq(resultAggregateVersions.electionId, id));
+      const [deleted] = await tx.delete(elections).where(eq(elections.id, id)).returning();
+      if (!deleted) throw notFound("Election not found");
+      return existing;
+    });
+
+    await writeAudit({
+      actor: req.actor,
+      action: "election.deleted",
+      targetType: "election",
+      targetId: id,
+      before: { name: deletedElection.name, slug: deletedElection.slug, status: deletedElection.status, isPublished: deletedElection.isPublished },
+      ip: req.ip,
+    });
+    ok(res, { deleted: true });
   }),
 );
 

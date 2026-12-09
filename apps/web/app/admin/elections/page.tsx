@@ -58,12 +58,21 @@ export default function ElectionsAdmin() {
   const [form, setForm]       = useState({ ...DEFAULT_FORM });
   const [editId, setEditId]   = useState<string | null>(null);
   const [saving, setSaving]   = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [canDelete, setCanDelete] = useState(false);
   const [error, setError]     = useState<string | null>(null);
   const [search, setSearch]   = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
 
   const load = useCallback(() => {
-    adminFetch<Election[]>("/elections").then((x) => { setRows(x ?? []); setLoading(false); });
+    Promise.all([
+      adminFetch<Election[]>("/elections"),
+      adminFetch<{ permissions?: string[] }>("/auth/me"),
+    ]).then(([elections, user]) => {
+      setRows(elections ?? []);
+      setCanDelete(user?.permissions?.includes("elections:delete") ?? false);
+      setLoading(false);
+    });
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -146,6 +155,24 @@ export default function ElectionsAdmin() {
       load();
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to archive election");
+    }
+  }
+
+  async function deleteElection(election: Election) {
+    const publishedNote = election.isPublished ? " It will also be removed from the public portal." : "";
+    const confirmed = confirm(
+      `Permanently delete "${election.name}"? This will also delete its contests, submissions, observations, assignments, incidents, and status history. This cannot be undone.${publishedNote}`,
+    );
+    if (!confirmed) return;
+
+    setDeletingId(election.id);
+    try {
+      await adminMutate(`/elections/${election.id}`, { method: "DELETE" });
+      setRows((current) => current.filter((row) => row.id !== election.id));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to delete election");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -246,6 +273,15 @@ export default function ElectionsAdmin() {
                     <button onClick={() => openEdit(e)} className="rounded-md px-2.5 py-1 text-xs font-medium text-[#9FB0CE] hover:text-white hover:bg-[#1B2C52] transition-colors">Edit</button>
                     {e.status !== "ARCHIVED" && (
                       <button onClick={() => archive(e.id)} className="rounded-md px-2.5 py-1 text-xs font-medium text-[#4B6490] hover:text-[#F04438] hover:bg-[#1B2C52] transition-colors">Archive</button>
+                    )}
+                    {canDelete && (
+                      <button
+                        onClick={() => deleteElection(e)}
+                        disabled={deletingId === e.id}
+                        className="rounded-md px-2.5 py-1 text-xs font-medium text-[#F04438] hover:bg-[#F04438]/10 disabled:opacity-50 transition-colors"
+                      >
+                        {deletingId === e.id ? "Deleting…" : "Delete"}
+                      </button>
                     )}
                   </div>
                 </td>

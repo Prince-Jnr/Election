@@ -21,6 +21,12 @@ describe("RBAC", () => {
     const a = { id: "p", roles: ["PLATFORM_OWNER"] as const, permissions: [], geographicScopes: [] };
     expect(hasPermission(a, "system:admin")).toBe(true);
   });
+  it("only platform administrators can delete elections", () => {
+    const owner = { id: "p", roles: ["PLATFORM_OWNER"] as const, permissions: effectivePermissions(["PLATFORM_OWNER"]), geographicScopes: [] };
+    const coordinator = { id: "n", roles: ["NATIONAL_COORDINATOR"] as const, permissions: effectivePermissions(["NATIONAL_COORDINATOR"]), geographicScopes: [] };
+    expect(hasPermission(owner, "elections:delete")).toBe(true);
+    expect(hasPermission(coordinator, "elections:delete")).toBe(false);
+  });
 });
 
 describe("geographic authorization", () => {

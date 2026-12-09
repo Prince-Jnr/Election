@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   "elections:create",
   "elections:update",
   "elections:archive",
+  "elections:delete",
   "elections:publish",
   "contests:manage",
   "candidates:manage",
