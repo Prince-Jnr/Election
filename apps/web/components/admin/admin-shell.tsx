@@ -90,7 +90,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="ewn-admin min-h-dvh bg-page p-[22px] text-ink">
-      <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-[14px] rounded-[16px] border-[1.5px] border-frame bg-bg p-[14px] lg:grid-cols-[50px_minmax(0,1fr)]">
+      <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-[14px] rounded-[16px] bg-bg p-[14px] lg:grid-cols-[50px_minmax(0,1fr)]">
         <aside className="hidden min-h-[calc(100dvh-80px)] flex-col items-center gap-1.5 rounded-[12px] bg-card px-1.5 py-2.5 lg:flex">
           <Link
             href="/admin"

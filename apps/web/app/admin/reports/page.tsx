@@ -1,29 +1,66 @@
 "use client";
 
 import { useState } from "react";
+import { jsPDF } from "jspdf";
 import { adminFetch } from "@/lib/admin-api";
 
 export default function ReportsAdmin() {
   const [busy, setBusy] = useState<string | null>(null);
 
-  async function downloadJson(endpoint: string, filename: string) {
+  async function downloadPdf(endpoint: string, title: string, filename: string) {
     setBusy(filename);
-    const data = await adminFetch<unknown>(endpoint);
-    setBusy(null);
-    if (!data) return;
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = filename; a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const data = await adminFetch<unknown>(endpoint);
+      if (data === null) {
+        alert(`Could not load ${title.toLowerCase()} data. Check your access and try again.`);
+        return;
+      }
+
+      const pdf = new jsPDF();
+      const margin = 14;
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(16);
+      pdf.text(title, margin, 18);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(9);
+      pdf.text(`Generated ${new Date().toLocaleString()}`, margin, 25);
+      pdf.setFont("courier", "normal");
+      pdf.setFontSize(8);
+
+      const content = JSON.stringify(data, null, 2) ?? String(data);
+      const lines = pdf.splitTextToSize(content, pageWidth - margin * 2);
+      let y = 33;
+      for (const line of lines) {
+        if (y > pageHeight - margin) {
+          pdf.addPage();
+          y = margin;
+        }
+        pdf.text(line, margin, y);
+        y += 4;
+      }
+      const pdfUrl = URL.createObjectURL(pdf.output("blob"));
+      const link = document.createElement("a");
+      link.href = pdfUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
+    } catch (err) {
+      alert(err instanceof Error ? `Could not generate ${title.toLowerCase()} PDF: ${err.message}` : `Could not generate ${title.toLowerCase()} PDF.`);
+    } finally {
+      setBusy(null);
+    }
   }
 
   const REPORTS = [
-    { title: "Results export",   desc: "All submitted results with arithmetic status and timestamps.", endpoint: "/results",           file: "ewn-results.json" },
-    { title: "Incidents export", desc: "All reported incidents, severity and verification status.",     endpoint: "/incidents",         file: "ewn-incidents.json" },
-    { title: "Observers export", desc: "Accredited observers, codes, status and training completion.",  endpoint: "/observers",         file: "ewn-observers.json" },
-    { title: "Audit trail",      desc: "Immutable log of sensitive platform actions and decisions.",    endpoint: "/admin/audit",       file: "ewn-audit.json" },
-    { title: "Analytics summary",desc: "State coverage, reporting counts and candidate performance.",   endpoint: "/analytics/dashboard", file: "ewn-analytics.json" },
+    { title: "Results export",   desc: "All submitted results with arithmetic status and timestamps.", endpoint: "/results",           file: "ewn-results.pdf" },
+    { title: "Incidents export", desc: "All reported incidents, severity and verification status.",     endpoint: "/incidents",         file: "ewn-incidents.pdf" },
+    { title: "Observers export", desc: "Accredited observers, codes, status and training completion.",  endpoint: "/observers",         file: "ewn-observers.pdf" },
+    { title: "Audit trail",      desc: "Immutable log of sensitive platform actions and decisions.",    endpoint: "/admin/audit",       file: "ewn-audit.pdf" },
+    { title: "Analytics summary",desc: "State coverage, reporting counts and candidate performance.",   endpoint: "/analytics/dashboard", file: "ewn-analytics.pdf" },
   ];
 
   return (
@@ -41,11 +78,11 @@ export default function ReportsAdmin() {
               <p className="mt-1 text-xs text-[#4B6490] leading-relaxed">{r.desc}</p>
             </div>
             <button
-              onClick={() => downloadJson(r.endpoint, r.file)}
+              onClick={() => downloadPdf(r.endpoint, r.title, r.file)}
               disabled={busy === r.file}
               className="shrink-0 rounded-lg bg-[#155EEF] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2878FF] disabled:opacity-50"
             >
-              {busy === r.file ? "Exporting…" : "Download JSON"}
+              {busy === r.file ? "Generating PDF…" : "Download PDF"}
             </button>
           </div>
         ))}

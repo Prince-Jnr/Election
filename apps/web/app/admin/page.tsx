@@ -170,8 +170,8 @@ export default function CommandCenter() {
 
   return (
     <div className="ops-dashboard min-w-0">
-      <div className="mb-3 flex items-center gap-2.5">
-        <div className="flex flex-1 gap-[18px] overflow-x-auto">
+      <div className="mb-3 grid grid-cols-2 items-center gap-2 sm:flex">
+        <div className="col-span-2 flex min-w-0 gap-[18px] overflow-x-auto sm:flex-1">
           {(["National", "Lagos", "Taraba", "FCT"] as Scope[]).map((item) => (
             <button
               key={item}
@@ -182,7 +182,7 @@ export default function CommandCenter() {
             </button>
           ))}
         </div>
-        <div className="flex rounded-[10px] bg-white p-[3px]">
+        <div className="flex w-fit whitespace-nowrap rounded-[10px] bg-white p-[3px]">
           {(["numbers", "percent"] as const).map((item) => (
             <button
               key={item}
@@ -193,14 +193,14 @@ export default function CommandCenter() {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 rounded-[10px] bg-white p-[3px]">
+        <div className="col-span-2 flex w-fit items-center gap-2 rounded-[10px] bg-white p-[3px]">
           <button aria-label="Previous day" onClick={() => setPeriod((period + 3) % 4)} className="grid h-7 w-7 place-items-center rounded-[7px] hover:bg-bg"><ChevronLeft size={15} /></button>
           <span className="min-w-[84px] text-center text-[12px] font-medium">{periodLabel}</span>
           <button aria-label="Next day" onClick={() => setPeriod((period + 1) % 4)} className="grid h-7 w-7 place-items-center rounded-[7px] hover:bg-bg"><ChevronRight size={15} /></button>
         </div>
       </div>
 
-      <section className="mb-2.5 grid grid-cols-6 gap-2 [&_.kpi-add]:hidden xl:grid-cols-[repeat(6,minmax(0,1fr))_56px] [&_.kpi-add]:xl:grid">
+      <section className="mb-2.5 grid grid-cols-3 gap-2 [&_.kpi-add]:hidden xl:grid-cols-[repeat(6,minmax(0,1fr))_56px] [&_.kpi-add]:xl:grid">
         {kpis.map(([label, value]) => (
           <div key={label} className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
             <div className="truncate text-[11px] text-mut">{label}</div>
