@@ -92,7 +92,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="ewn-admin min-h-dvh bg-page p-[22px] text-ink">
       <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-[14px] rounded-[16px] border-[1.5px] border-frame bg-bg p-[14px] lg:grid-cols-[50px_minmax(0,1fr)]">
         <aside className="hidden min-h-[calc(100dvh-80px)] flex-col items-center gap-1.5 rounded-[12px] bg-card px-1.5 py-2.5 lg:flex">
-          <Link href="/admin" className="mb-2.5 mt-0.5 text-[13px] font-bold tracking-tight text-brand">SEMS</Link>
+          <Link
+            href="/admin"
+            aria-label="SEMS Command Center"
+            title="SEMS"
+            className="mb-2.5 mt-0.5 grid h-[34px] w-[34px] place-items-center"
+          >
+            <Image src="/brand/sems-icon-navy.svg" alt="SEMS" width={28} height={28} className="h-7 w-7 rounded-[7px]" priority />
+          </Link>
           <RailLinks pathname={pathname} />
           <div className="flex-1" />
           {navItems.slice(5).map(({ href, label, icon: Icon }) => {
@@ -133,7 +140,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="min-w-0">
           <header className="mb-3 flex h-10 items-center gap-2 lg:hidden">
             <button onClick={() => setMobileOpen(true)} className="grid h-9 w-9 place-items-center rounded-[9px] bg-card text-muted-foreground" aria-label="Open navigation"><Menu size={18} /></button>
-            <Link href="/admin" className="font-bold text-brand">SEMS</Link>
+            <Link href="/admin" aria-label="SEMS Command Center" className="grid h-9 w-9 place-items-center">
+              <Image src="/brand/sems-icon-navy.svg" alt="SEMS" width={28} height={28} className="h-7 w-7 rounded-[7px]" priority />
+            </Link>
           </header>
           <main>{children}</main>
         </div>
