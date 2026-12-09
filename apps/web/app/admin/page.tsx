@@ -1,31 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { adminFetch } from "@/lib/admin-api";
 
 interface Dashboard {
   totalPollingUnits: number;
   reportingPollingUnits: number;
-  pendingPollingUnits: number;
   validatedSubmissions: number;
   pendingSubmissions: number;
-  reportingPercentage: number | null;
 }
 
 type Scope = "National" | "Lagos" | "Kano" | "FCT";
-type Filter = "All" | "Recent" | "Needs review" | "Flagged" | "Failed";
-
-const DEMO_ROWS = [
-  { id: "PU 72-40-100", votes: 614, observer: "Chidi Okoro", verifier: "Halima S.", time: "13:39", issues: 0, note: "Late submission, needs confirmation.", lga: "Nassarawa" },
-  { id: "PU 13-13-101", votes: 227, observer: "Amina Bello", verifier: "Halima S.", time: "9:51", issues: 2, note: "Ballots cast exceed accredited voters.", lga: "Nassarawa" },
-  { id: "PU 10-77-102", votes: 628, observer: "Musa Yusuf", verifier: "Halima S.", time: "9:17", issues: 3, note: "Accredited voters exceed registered voters.", lga: "Bwari" },
-  { id: "PU 32-30-103", votes: 224, observer: "Ngozi Eze", verifier: "Halima S.", time: "15:40", issues: 0, note: "Awaiting second review.", lga: "Gwale" },
-];
-
-function initials(name: string) {
-  return name.split(" ").map((part) => part[0]).join("").slice(0, 2);
-}
 
 function Donut({ reported, values }: { reported: number; values: number[] }) {
   const colors = ["#2E9B3E", "#E2A03F", "#D9822B", "#C4504B"];
@@ -75,8 +61,8 @@ function Donut({ reported, values }: { reported: number; values: number[] }) {
 }
 
 function LineChart() {
-  const current = [45, 75, 145, 220, 235, 205, 222, 190, 185, 170, 185, 180, 145, 105, 82, 45];
-  const previous = [24, 40, 75, 95, 115, 160, 190, 145, 120, 115, 108, 135, 118, 95, 78, 50];
+  const current = Array.from({ length: 16 }, () => 0);
+  const previous = Array.from({ length: 16 }, () => 0);
   const w = 520;
   const h = 190;
   const left = 34;
@@ -117,7 +103,7 @@ function LineChart() {
 }
 
 function BarChart() {
-  const values = [70, 112, 105, 116, 75, 153, 125];
+  const values = Array.from({ length: 7 }, () => 0);
   const w = 400;
   const h = 190;
   const left = 30;
@@ -140,7 +126,7 @@ function BarChart() {
         const barHeight = h - bottom - y(value);
         return (
           <g key={i}>
-            <rect x={x} y={y(value)} width={width * 0.64} height={barHeight} rx="3" fill={i === 5 ? "#2E9B3E" : "#E4E4E6"} />
+            <rect x={x} y={y(value)} width={width * 0.64} height={barHeight} rx="3" fill="#E4E4E6" />
             <text x={x + width * 0.32} y={h - 6} fill="#8C8C92" fontSize="9" textAnchor="middle">Day {i + 1}</text>
           </g>
         );
@@ -154,8 +140,6 @@ export default function CommandCenter() {
   const [scope, setScope] = useState<Scope>("National");
   const [mode, setMode] = useState<"numbers" | "percent">("numbers");
   const [period, setPeriod] = useState(1);
-  const [filter, setFilter] = useState<Filter>("All");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -168,41 +152,19 @@ export default function CommandCenter() {
     return () => { active = false; };
   }, []);
 
-  const values = useMemo(() => {
-    const reported = dashboard?.reportingPollingUnits ?? 842;
-    const verified = dashboard?.validatedSubmissions ?? 522;
-    const underReview = 265;
-    const flagged = 34;
-    const failed = dashboard ? Math.max(reported - verified - underReview - flagged, 0) : 21;
-    return [verified, underReview, flagged, failed];
-  }, [dashboard]);
-
-  const reported = dashboard?.reportingPollingUnits ?? 842;
+  const reported = dashboard?.reportingPollingUnits ?? 0;
+  const verified = dashboard?.validatedSubmissions ?? 0;
+  const underReview = dashboard?.pendingSubmissions ?? 0;
+  const values = [verified, underReview, 0, 0];
+  const totalUnits = dashboard?.totalPollingUnits ?? 0;
   const kpis = [
-    ["Units reported", reported, 351, "good"],
-    ["Verified", dashboard?.validatedSubmissions ?? 522, 42, "good"],
-    ["Under review", 265, 16, "bad"],
-    ["Flagged", 34, 24, "bad"],
-    ["Validation failed", dashboard ? Math.max(reported - values[0] - values[1] - values[2], 0) : 21, 2, "bad"],
-    ["Open incidents", 5, 1, "bad"],
+    ["Units reported", reported],
+    ["Verified", verified],
+    ["Under review", underReview],
+    ["Flagged", 0],
+    ["Validation failed", 0],
+    ["Open incidents", 0],
   ] as const;
-
-  const visibleRows = DEMO_ROWS.filter((row) => {
-    if (filter === "All" || filter === "Recent") return true;
-    if (filter === "Needs review") return row.issues > 0;
-    if (filter === "Flagged") return row.issues === 2;
-    if (filter === "Failed") return row.issues >= 3;
-    return true;
-  });
-
-  const toggleRow = (id: string) => {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   const periodLabel = ["Day −1", "Election day", "Day +1", "Day +2"][period];
 
@@ -239,14 +201,13 @@ export default function CommandCenter() {
       </div>
 
       <section className="mb-2.5 grid grid-cols-6 gap-2 [&_.kpi-add]:hidden xl:grid-cols-[repeat(6,minmax(0,1fr))_56px] [&_.kpi-add]:xl:grid">
-        {kpis.map(([label, value, change, tone]) => (
+        {kpis.map(([label, value]) => (
           <div key={label} className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
             <div className="truncate text-[11px] text-mut">{label}</div>
             <div className="mt-0.5 text-[22px] font-medium leading-tight tracking-tight text-ink">
-              {mode === "percent" && label !== "Open incidents" ? `${Math.round((Number(value) / 1240) * 1000) / 10}%` : Number(value).toLocaleString()}
-              <small className={`ml-1.5 text-[11px] font-semibold ${tone === "good" ? "text-verified" : "text-failed"}`}>
-                {tone === "good" ? "↗" : "↘"}{change}
-              </small>
+              {mode === "percent"
+                ? `${totalUnits > 0 ? Math.round((Number(value) / totalUnits) * 1000) / 10 : 0}%`
+                : Number(value).toLocaleString()}
             </div>
           </div>
         ))}
@@ -285,12 +246,6 @@ export default function CommandCenter() {
         </div>
       </section>
 
-      <div className="mb-2 flex gap-[18px] overflow-x-auto px-0.5 text-mut">
-        {(["All", "Recent", "Needs review", "Flagged", "Failed"] as Filter[]).map((item) => (
-          <button key={item} onClick={() => setFilter(item)} className={`whitespace-nowrap border-b-2 px-0.5 pb-2 pt-1 ${filter === item ? "border-ink font-medium text-ink" : "border-transparent"}`}>{item}</button>
-        ))}
-      </div>
-
       <section className="overflow-hidden rounded-[12px] bg-card px-2 pb-3 pt-1">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse">
@@ -309,39 +264,14 @@ export default function CommandCenter() {
             </thead>
             <tbody>
               {loading
-                ? DEMO_ROWS.map((row) => (
-                    <tr key={row.id} className="border-t border-line">
-                      <td colSpan={9} className="px-2 py-2.5 text-mut">{row.id}</td>
-                    </tr>
-                  ))
-                : visibleRows.map((row) => (
-                    <tr key={row.id} className={`border-t border-line ${selected.has(row.id) ? "bg-selected" : ""}`}>
-                      <td className="px-2 py-2.5">
-                        <button
-                          onClick={() => toggleRow(row.id)}
-                          aria-label={`Select ${row.id}`}
-                          className={`grid h-3.5 w-3.5 place-items-center rounded-[4px] border ${selected.has(row.id) ? "border-brand bg-brand after:h-[7px] after:w-1 after:rotate-45 after:border-b-[1.6px] after:border-r-[1.6px] after:border-white after:content-['']" : "border-check-border"}`}
-                        />
-                      </td>
-                      <td className="px-2 py-2.5">{row.id}<span className="ml-1.5 inline-block h-2.5 w-2.5 rounded-[3px] border border-mut align-middle" /></td>
-                      <td className="px-2 py-2.5">{row.votes.toLocaleString()}</td>
-                      <td className="px-2 py-2.5"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i className="grid h-5 w-5 place-items-center rounded-full bg-[#EEE] text-[8px] font-semibold not-italic text-[#666]">{initials(row.observer)}</i>{row.observer}</span></td>
-                      <td className="px-2 py-2.5"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i className="grid h-5 w-5 place-items-center rounded-full bg-[#EEE] text-[8px] font-semibold not-italic text-[#666]">{initials(row.verifier)}</i>{row.verifier}</span></td>
-                      <td className="px-2 py-2.5">{row.time}</td>
-                      <td className={`px-2 py-2.5 font-semibold ${row.issues === 0 ? "" : row.issues > 1 ? "text-failed" : "text-review"}`}>{row.issues}</td>
-                      <td className="px-2 py-2.5">{row.note}</td>
-                      <td className="px-2 py-2.5"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i className="grid h-5 w-5 place-items-center rounded-full bg-[#EEE] text-[8px] font-semibold not-italic text-[#666]">{initials(row.lga)}</i>{row.lga}</span></td>
-                    </tr>
-                  ))}
+                ? <tr className="border-t border-line"><td colSpan={9} className="px-2 py-6 text-center text-mut">Loading submissions…</td></tr>
+                : <tr className="border-t border-line"><td colSpan={9} className="px-2 py-8 text-center text-mut">No submissions yet.</td></tr>}
             </tbody>
           </table>
         </div>
-        <div className="mt-1 flex gap-1 px-0.5">
-          {[1, 2, 3, 4].map((page) => <button key={page} className={`grid h-6 min-w-6 place-items-center rounded-full ${page === 1 ? "bg-pill font-medium text-ink" : "text-mut"}`}>{page}</button>)}
-        </div>
       </section>
 
-      <p className="mt-2.5 text-[11px] text-mut">Simulated demonstration data. Not official election results. Unreported units are missing, never counted as zero.</p>
+      <p className="mt-2.5 text-[11px] text-mut">Unreported units are missing, never counted as zero.</p>
     </div>
   );
 }
