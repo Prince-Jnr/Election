@@ -67,7 +67,7 @@ export default function ReportsAdmin() {
     <div className="space-y-6 page-fade">
       <div>
         <h1 className="text-2xl font-bold text-white">Reports</h1>
-        <p className="mt-1 text-sm text-[#4B6490]">Generate and download structured exports from live database records. Access-controlled by role.</p>
+        <p className="mt-1 text-sm text-[#4B6490]">Generate PDF reports from current admin data.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

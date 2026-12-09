@@ -89,9 +89,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="ewn-admin min-h-dvh bg-page p-[22px] text-ink">
-      <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-[14px] rounded-[16px] bg-bg p-[14px] lg:grid-cols-[50px_minmax(0,1fr)]">
-        <aside className="hidden min-h-[calc(100dvh-80px)] flex-col items-center gap-1.5 rounded-[12px] bg-card px-1.5 py-2.5 lg:flex">
+    <div className="ewn-admin min-h-dvh bg-bg text-ink">
+      <div className="grid min-h-dvh w-full grid-cols-1 gap-0 bg-bg lg:grid-cols-[50px_minmax(0,1fr)] lg:gap-3">
+        <aside className="hidden min-h-dvh flex-col items-center gap-1.5 bg-card px-1.5 py-2.5 lg:flex">
           <Link
             href="/admin"
             aria-label="SEMS Command Center"
@@ -138,13 +138,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         )}
 
         <div className="min-w-0">
-          <header className="mb-3 flex h-10 items-center gap-2 lg:hidden">
+          <header className="flex min-h-10 items-center gap-2 px-3 pt-3 sm:px-5 lg:hidden">
             <button onClick={() => setMobileOpen(true)} className="grid h-9 w-9 place-items-center rounded-[9px] bg-card text-muted-foreground" aria-label="Open navigation"><Menu size={18} /></button>
             <Link href="/admin" aria-label="SEMS Command Center" className="grid h-9 w-9 place-items-center">
               <Image src="/brand/sems-icon-navy.svg" alt="SEMS" width={28} height={28} className="h-7 w-7 rounded-[7px]" priority />
             </Link>
           </header>
-          <main>{children}</main>
+          <main className="px-3 pb-5 pt-3 sm:px-5 lg:px-6 lg:pb-6 lg:pt-6">{children}</main>
         </div>
       </div>
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { isAdminDemoModeEnabled, withAdminDemoData } from "@/lib/admin-demo-data";
+
 const API_PROXY = "/api/v1";
 
 function proxyUrl(path: string): string {
@@ -18,13 +20,16 @@ export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T
     });
     const json = await res.json();
     if (!res.ok || json.ok === false) return null;
-    return json.data as T;
+    return withAdminDemoData(path, json.data as T);
   } catch {
     return null;
   }
 }
 
 export async function adminMutate<T>(path: string, init: RequestInit): Promise<T> {
+  if (isAdminDemoModeEnabled()) {
+    throw new Error("Changes cannot be saved from this screen.");
+  }
   const res = await fetch(proxyUrl(path), {
     ...init,
     credentials: "same-origin",

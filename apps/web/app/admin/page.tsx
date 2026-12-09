@@ -9,6 +9,23 @@ interface Dashboard {
   reportingPollingUnits: number;
   validatedSubmissions: number;
   pendingSubmissions: number;
+  flaggedSubmissions?: number;
+  failedSubmissions?: number;
+  openIncidents?: number;
+  hourlyResults?: number[];
+  previousHourlyResults?: number[];
+  verifiedPerDay?: number[];
+  recentResults?: {
+    id: string;
+    pollingUnitId: string;
+    totalBallotsCast: number;
+    observer: string;
+    verifier: string;
+    submittedAt: string;
+    issues: number;
+    note: string;
+    lga: string;
+  }[];
 }
 
 type Scope = "National" | "Lagos" | "Taraba" | "FCT";
@@ -60,16 +77,16 @@ function Donut({ reported, values }: { reported: number; values: number[] }) {
   );
 }
 
-function LineChart() {
-  const current = Array.from({ length: 16 }, () => 0);
-  const previous = Array.from({ length: 16 }, () => 0);
+function LineChart({ current, previous }: { current?: number[]; previous?: number[] }) {
+  const currentValues = current?.length === 16 ? current : Array.from({ length: 16 }, () => 0);
+  const previousValues = previous?.length === 16 ? previous : Array.from({ length: 16 }, () => 0);
   const w = 520;
   const h = 190;
   const left = 34;
   const bottom = 22;
   const top = 8;
   const max = 300;
-  const x = (i: number) => left + i * (w - left - 6) / (current.length - 1);
+  const x = (i: number) => left + i * (w - left - 6) / (currentValues.length - 1);
   const y = (value: number) => top + (h - top - bottom) * (1 - value / max);
   const smoothPath = (values: number[]) => {
     const points = values.map((value, i) => [x(i), y(value)]);
@@ -96,21 +113,21 @@ function LineChart() {
       {[0, 3, 6, 9, 12, 15].map((i) => (
         <text key={i} x={x(i)} y={h - 6} fill="#8C8C92" fontSize="9" textAnchor="middle">{`${7 + i}:00`}</text>
       ))}
-      <path d={smoothPath(previous)} fill="none" stroke="#D2D2D6" strokeWidth="2" />
-      <path d={smoothPath(current)} fill="none" stroke="#2E9B3E" strokeWidth="2" />
+      <path d={smoothPath(previousValues)} fill="none" stroke="#D2D2D6" strokeWidth="2" />
+      <path d={smoothPath(currentValues)} fill="none" stroke="#2E9B3E" strokeWidth="2" />
     </svg>
   );
 }
 
-function BarChart() {
-  const values = Array.from({ length: 7 }, () => 0);
+function BarChart({ values }: { values?: number[] }) {
+  const chartValues = values?.length === 7 ? values : Array.from({ length: 7 }, () => 0);
   const w = 400;
   const h = 190;
   const left = 30;
   const bottom = 22;
   const top = 8;
   const max = 180;
-  const width = (w - left) / values.length;
+  const width = (w - left) / chartValues.length;
   const y = (value: number) => top + (h - top - bottom) * (1 - value / max);
 
   return (
@@ -121,7 +138,7 @@ function BarChart() {
           <text x="0" y={y(value) + 3} fill="#8C8C92" fontSize="9">{value}</text>
         </g>
       ))}
-      {values.map((value, i) => {
+      {chartValues.map((value, i) => {
         const x = left + i * width + width * 0.18;
         const barHeight = h - bottom - y(value);
         return (
@@ -155,15 +172,18 @@ export default function CommandCenter() {
   const reported = dashboard?.reportingPollingUnits ?? 0;
   const verified = dashboard?.validatedSubmissions ?? 0;
   const underReview = dashboard?.pendingSubmissions ?? 0;
-  const values = [verified, underReview, 0, 0];
+  const flagged = dashboard?.flaggedSubmissions ?? 0;
+  const failed = dashboard?.failedSubmissions ?? 0;
+  const values = [verified, underReview, flagged, failed];
   const totalUnits = dashboard?.totalPollingUnits ?? 0;
+  const recentResults = dashboard?.recentResults ?? [];
   const kpis = [
     ["Units reported", reported],
     ["Verified", verified],
     ["Under review", underReview],
-    ["Flagged", 0],
-    ["Validation failed", 0],
-    ["Open incidents", 0],
+    ["Flagged", flagged],
+    ["Validation failed", failed],
+    ["Open incidents", dashboard?.openIncidents ?? 0],
   ] as const;
 
   const periodLabel = ["Day −1", "Election day", "Day +1", "Day +2"][period];
@@ -193,7 +213,7 @@ export default function CommandCenter() {
             </button>
           ))}
         </div>
-        <div className="col-span-2 flex w-fit items-center gap-2 rounded-[10px] bg-white p-[3px]">
+        <div className="flex w-fit items-center gap-2 justify-self-start rounded-[10px] bg-white p-[3px]">
           <button aria-label="Previous day" onClick={() => setPeriod((period + 3) % 4)} className="grid h-7 w-7 place-items-center rounded-[7px] hover:bg-bg"><ChevronLeft size={15} /></button>
           <span className="min-w-[84px] text-center text-[12px] font-medium">{periodLabel}</span>
           <button aria-label="Next day" onClick={() => setPeriod((period + 1) % 4)} className="grid h-7 w-7 place-items-center rounded-[7px] hover:bg-bg"><ChevronRight size={15} /></button>
@@ -232,7 +252,7 @@ export default function CommandCenter() {
               {["Day −1", "Election day", "Day +1"].map((item, i) => <button key={item} onClick={() => setPeriod(i)} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${i === period ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
             </div>
           </div>
-          <LineChart />
+          <LineChart current={dashboard?.hourlyResults} previous={dashboard?.previousHourlyResults} />
         </div>
 
         <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
@@ -242,7 +262,7 @@ export default function CommandCenter() {
               {["7 days", "14 days"].map((item) => <button key={item} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${item === "7 days" ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
             </div>
           </div>
-          <BarChart />
+          <BarChart values={dashboard?.verifiedPerDay} />
         </div>
       </section>
 
@@ -263,9 +283,23 @@ export default function CommandCenter() {
               </tr>
             </thead>
             <tbody>
-              {loading
-                ? <tr className="border-t border-line"><td colSpan={9} className="px-2 py-6 text-center text-mut">Loading submissions…</td></tr>
-                : <tr className="border-t border-line"><td colSpan={9} className="px-2 py-8 text-center text-mut">No submissions yet.</td></tr>}
+              {loading ? (
+                <tr className="border-t border-line"><td colSpan={9} className="px-2 py-6 text-center text-mut">Loading submissions…</td></tr>
+              ) : recentResults.length ? recentResults.map((result) => (
+                <tr key={result.id} className="border-t border-line text-ink">
+                  <td className="px-2 py-3" />
+                  <td className="px-2 py-3 font-semibold">{result.pollingUnitId}</td>
+                  <td className="px-2 py-3">{result.totalBallotsCast.toLocaleString()}</td>
+                  <td className="px-2 py-3">{result.observer}</td>
+                  <td className="px-2 py-3">{result.verifier}</td>
+                  <td className="px-2 py-3">{new Date(result.submittedAt).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })}</td>
+                  <td className="px-2 py-3">{result.issues}</td>
+                  <td className="px-2 py-3">{result.note}</td>
+                  <td className="px-2 py-3">{result.lga}</td>
+                </tr>
+              )) : (
+                <tr className="border-t border-line"><td colSpan={9} className="px-2 py-8 text-center text-mut">No submissions yet.</td></tr>
+              )}
             </tbody>
           </table>
         </div>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ADMIN_FEATURES, type AdminFeatureKey } from "@/lib/admin-features";
+import { isAdminDemoModeEnabled } from "@/lib/admin-demo-data";
 
 export function FeatureGate({
   feature,
@@ -12,7 +13,7 @@ export function FeatureGate({
   title: string;
   children: React.ReactNode;
 }) {
-  if (!ADMIN_FEATURES[feature]) {
+  if (!ADMIN_FEATURES[feature] && !isAdminDemoModeEnabled()) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center p-6 page-fade">
         <div className="max-w-md rounded-2xl border border-[#1B2C52] bg-[#0B1B3A] p-8 text-center space-y-3">
