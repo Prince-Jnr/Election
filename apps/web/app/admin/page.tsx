@@ -11,7 +11,7 @@ interface Dashboard {
   pendingSubmissions: number;
 }
 
-type Scope = "National" | "Lagos" | "Kano" | "FCT";
+type Scope = "National" | "Lagos" | "Taraba" | "FCT";
 
 function Donut({ reported, values }: { reported: number; values: number[] }) {
   const colors = ["#2E9B3E", "#E2A03F", "#D9822B", "#C4504B"];
@@ -172,7 +172,7 @@ export default function CommandCenter() {
     <div className="ops-dashboard min-w-0">
       <div className="mb-3 flex items-center gap-2.5">
         <div className="flex flex-1 gap-[18px] overflow-x-auto">
-          {(["National", "Lagos", "Kano", "FCT"] as Scope[]).map((item) => (
+          {(["National", "Lagos", "Taraba", "FCT"] as Scope[]).map((item) => (
             <button
               key={item}
               onClick={() => setScope(item)}
