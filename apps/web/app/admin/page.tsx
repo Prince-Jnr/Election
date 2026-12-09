@@ -1,15 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import dynamic from "next/dynamic";
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { adminFetch } from "@/lib/admin-api";
-import { ADMIN_FEATURES, type AdminFeatureKey } from "@/lib/admin-features";
-
-const NigeriaMap = dynamic(
-  () => import("@/components/map/nigeria-map").then((m) => m.NigeriaMap),
-  { ssr: false, loading: () => <div className="flex h-[320px] items-center justify-center text-sm text-[#4B6490]">Loading map…</div> },
-);
 
 interface Dashboard {
   totalPollingUnits: number;
@@ -18,286 +11,337 @@ interface Dashboard {
   validatedSubmissions: number;
   pendingSubmissions: number;
   reportingPercentage: number | null;
-  stateProgress: { state_name: string; total_units: string; reporting_units: string }[];
-  candidatePerformance: { full_name: string; votes: number; party?: string }[];
-  recentActivity: { action: string; target_type: string; created_at: string }[];
 }
 
-interface Election { id: string; name: string; slug: string; status: string; }
+type Scope = "National" | "Lagos" | "Kano" | "FCT";
+type Filter = "All" | "Recent" | "Needs review" | "Flagged" | "Failed";
 
-function StatCard({
-  label, value, sub, color = "default",
-}: {
-  label: string;
-  value: string | number;
-  sub?: string;
-  color?: "default" | "success" | "warning" | "danger" | "blue";
-}) {
-  const accent =
-    color === "success" ? "text-[#12B76A]" :
-    color === "warning" ? "text-[#F79009]" :
-    color === "danger"  ? "text-[#F04438]" :
-    color === "blue"    ? "text-[#22C7E8]" :
-    "text-white";
+const DEMO_ROWS = [
+  { id: "PU 72-40-100", votes: 614, observer: "Chidi Okoro", verifier: "Halima S.", time: "13:39", issues: 0, note: "Late submission, needs confirmation.", lga: "Nassarawa" },
+  { id: "PU 13-13-101", votes: 227, observer: "Amina Bello", verifier: "Halima S.", time: "9:51", issues: 2, note: "Ballots cast exceed accredited voters.", lga: "Nassarawa" },
+  { id: "PU 10-77-102", votes: 628, observer: "Musa Yusuf", verifier: "Halima S.", time: "9:17", issues: 3, note: "Accredited voters exceed registered voters.", lga: "Bwari" },
+  { id: "PU 32-30-103", votes: 224, observer: "Ngozi Eze", verifier: "Halima S.", time: "15:40", issues: 0, note: "Awaiting second review.", lga: "Gwale" },
+];
+
+function initials(name: string) {
+  return name.split(" ").map((part) => part[0]).join("").slice(0, 2);
+}
+
+function Donut({ reported, values }: { reported: number; values: number[] }) {
+  const colors = ["#2E9B3E", "#E2A03F", "#D9822B", "#C4504B"];
+  const labels = ["Verified", "Under review", "Flagged", "Failed"];
+  const circumference = 276.46;
+  const offsets = values.map((_, index) =>
+    values.slice(0, index).reduce((total, value) => total + (reported > 0 ? (value / reported) * circumference : 0), 0),
+  );
 
   return (
-    <div className="rounded-xl bg-[#0B1B3A] border border-[#1B2C52] p-5 stat-ring">
-      <div className="text-xs font-semibold uppercase tracking-widest text-[#4B6490]">{label}</div>
-      <div className={`mt-2 text-2xl font-bold tabular-nums ${accent}`}>
-        {typeof value === "number" ? value.toLocaleString("en-NG") : value}
+    <div className="flex h-[150px] items-center gap-3.5">
+      <svg viewBox="0 0 120 120" className="h-[132px] w-[132px] shrink-0" role="img" aria-label="Submission status split">
+        {values.map((value, index) => {
+          const length = reported > 0 ? (value / reported) * circumference : 0;
+          const segment = (
+            <circle
+              key={labels[index]}
+              cx="60"
+              cy="60"
+              r="44"
+              fill="none"
+              stroke={colors[index]}
+              strokeWidth="12"
+              strokeDasharray={`${Math.max(length - 1.5, 0)} ${circumference - Math.max(length - 1.5, 0)}`}
+              strokeDashoffset={-offsets[index]}
+              transform="rotate(-90 60 60)"
+            />
+          );
+          return segment;
+        })}
+        <text x="60" y="57" textAnchor="middle" fill="#8C8C92" fontSize="9">Reported</text>
+        <text x="60" y="73" textAnchor="middle" fill="#1D1D1F" fontSize="18" fontWeight="500">{reported.toLocaleString()}</text>
+      </svg>
+      <div className="grid gap-2.5">
+        {values.map((value, index) => (
+          <div key={labels[index]} className="flex items-start gap-2">
+            <i className="mt-0.5 h-[26px] w-[3px] rounded-sm" style={{ background: colors[index] }} />
+            <span className="text-[11px] leading-tight text-mut">
+              <b className="block text-[12px] font-semibold text-ink">{reported ? Math.round((value / reported) * 100) : 0}%</b>
+              {labels[index]}
+            </span>
+          </div>
+        ))}
       </div>
-      {sub && <div className="mt-1 text-xs text-[#4B6490]">{sub}</div>}
     </div>
   );
 }
 
-const QUICK_ACTIONS: { href: string; label: string; feature: AdminFeatureKey }[] = [
-  { href: "/admin/elections",    label: "+ New election",      feature: "elections" },
-  { href: "/admin/observers",    label: "+ Register observer", feature: "observers" },
-  { href: "/admin/verification", label: "Review queue",        feature: "verification" },
-  { href: "/admin/incidents",    label: "View incidents",      feature: "incidents" },
-  { href: "/admin/reports",      label: "Download reports",    feature: "reports" },
-  { href: "/admin/geography",    label: "Manage geography",    feature: "geography" },
-  { href: "/admin/candidates",   label: "Manage candidates",   feature: "candidates" },
-];
-
-export default function CommandCenter() {
-  const [elections, setElections] = useState<Election[]>([]);
-  const [selectedId, setSelectedId] = useState<string>("");
-  const [d, setD] = useState<Dashboard | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const fetchDashboard = useCallback(async (electionId?: string) => {
-    const query = electionId ? `?electionId=${encodeURIComponent(electionId)}` : "";
-    const data = await adminFetch<Dashboard>(`/analytics/dashboard${query}`);
-    setD(data);
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    let activeFlag = true;
-    adminFetch<Election[]>("/elections").then((x) => {
-      if (!activeFlag) return;
-      const list = x ?? [];
-      setElections(list);
-      const active = list.find((e) => e.status === "ACTIVE") ?? list[0];
-      const nextId = active?.id ?? "";
-      setSelectedId(nextId);
-      fetchDashboard(nextId || undefined);
-    });
-    return () => { activeFlag = false; };
-  }, [fetchDashboard]);
-
-  function onSelectElection(id: string) {
-    setSelectedId(id);
-    setLoading(true);
-    fetchDashboard(id || undefined);
-  }
-
-  function refresh() {
-    setLoading(true);
-    fetchDashboard(selectedId || undefined);
-  }
-
-  function exportCsv() {
-    if (!d?.stateProgress?.length) return;
-    const rows = [
-      ["State", "Total Units", "Reporting Units", "Coverage %"],
-      ...d.stateProgress.map((s) => {
-        const tot = Number(s.total_units);
-        const rep = Number(s.reporting_units);
-        const cov = tot > 0 ? ((rep / tot) * 100).toFixed(1) : "0.0";
-        return [s.state_name, String(tot), String(rep), cov];
-      }),
-    ];
-    const csv = rows.map((r) => r.join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "election-coverage-analytics.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  const pct = d?.reportingPercentage;
+function LineChart() {
+  const current = [45, 75, 145, 220, 235, 205, 222, 190, 185, 170, 185, 180, 145, 105, 82, 45];
+  const previous = [24, 40, 75, 95, 115, 160, 190, 145, 120, 115, 108, 135, 118, 95, 78, 50];
+  const w = 520;
+  const h = 190;
+  const left = 34;
+  const bottom = 22;
+  const top = 8;
+  const max = 300;
+  const x = (i: number) => left + i * (w - left - 6) / (current.length - 1);
+  const y = (value: number) => top + (h - top - bottom) * (1 - value / max);
+  const smoothPath = (values: number[]) => {
+    const points = values.map((value, i) => [x(i), y(value)]);
+    if (!points.length) return "";
+    let d = `M${points[0][0]},${points[0][1]}`;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i - 1] ?? points[i];
+      const b = points[i];
+      const c = points[i + 1];
+      const e = points[i + 2] ?? c;
+      d += ` C${b[0] + (c[0] - a[0]) / 7},${b[1] + (c[1] - a[1]) / 7} ${c[0] - (e[0] - b[0]) / 7},${c[1] - (e[1] - b[1]) / 7} ${c[0]},${c[1]}`;
+    }
+    return d;
+  };
 
   return (
-    <div className="space-y-6 page-fade">
-      {/* Page header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Command Center &amp; Analytics</h1>
-          <p className="mt-1 text-sm text-[#4B6490]">Live operational intelligence, coverage analytics, and state reporting breakdown</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          {elections.length > 0 && (
-            <select
-              value={selectedId}
-              onChange={(e) => onSelectElection(e.target.value)}
-              className="rounded-lg border border-[#1B2C52] bg-[#0B1B3A] px-3 py-2 text-sm text-white focus:border-[#155EEF] focus:outline-none"
+    <svg viewBox="0 0 520 190" className="block w-full overflow-visible" role="img" aria-label="Results received per hour">
+      {[0, 75, 150, 225, 300].map((value) => (
+        <g key={value}>
+          <line x1={left} x2={w - 6} y1={y(value)} y2={y(value)} stroke="#EFEFEF" />
+          <text x="0" y={y(value) + 3} fill="#8C8C92" fontSize="9">{value}</text>
+        </g>
+      ))}
+      {[0, 3, 6, 9, 12, 15].map((i) => (
+        <text key={i} x={x(i)} y={h - 6} fill="#8C8C92" fontSize="9" textAnchor="middle">{`${7 + i}:00`}</text>
+      ))}
+      <path d={smoothPath(previous)} fill="none" stroke="#D2D2D6" strokeWidth="2" />
+      <path d={smoothPath(current)} fill="none" stroke="#2E9B3E" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function BarChart() {
+  const values = [70, 112, 105, 116, 75, 153, 125];
+  const w = 400;
+  const h = 190;
+  const left = 30;
+  const bottom = 22;
+  const top = 8;
+  const max = 180;
+  const width = (w - left) / values.length;
+  const y = (value: number) => top + (h - top - bottom) * (1 - value / max);
+
+  return (
+    <svg viewBox="0 0 400 190" className="block w-full" role="img" aria-label="Verified results per day">
+      {[0, 45, 90, 135, 180].map((value) => (
+        <g key={value}>
+          <line x1={left} x2={w} y1={y(value)} y2={y(value)} stroke="#EFEFEF" />
+          <text x="0" y={y(value) + 3} fill="#8C8C92" fontSize="9">{value}</text>
+        </g>
+      ))}
+      {values.map((value, i) => {
+        const x = left + i * width + width * 0.18;
+        const barHeight = h - bottom - y(value);
+        return (
+          <g key={i}>
+            <rect x={x} y={y(value)} width={width * 0.64} height={barHeight} rx="3" fill={i === 5 ? "#2E9B3E" : "#E4E4E6"} />
+            <text x={x + width * 0.32} y={h - 6} fill="#8C8C92" fontSize="9" textAnchor="middle">Day {i + 1}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export default function CommandCenter() {
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [scope, setScope] = useState<Scope>("National");
+  const [mode, setMode] = useState<"numbers" | "percent">("numbers");
+  const [period, setPeriod] = useState(1);
+  const [filter, setFilter] = useState<Filter>("All");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    adminFetch<Dashboard>("/analytics/dashboard").then((data) => {
+      if (!active) return;
+      setDashboard(data);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const values = useMemo(() => {
+    const reported = dashboard?.reportingPollingUnits ?? 842;
+    const verified = dashboard?.validatedSubmissions ?? 522;
+    const underReview = 265;
+    const flagged = 34;
+    const failed = dashboard ? Math.max(reported - verified - underReview - flagged, 0) : 21;
+    return [verified, underReview, flagged, failed];
+  }, [dashboard]);
+
+  const reported = dashboard?.reportingPollingUnits ?? 842;
+  const kpis = [
+    ["Units reported", reported, 351, "good"],
+    ["Verified", dashboard?.validatedSubmissions ?? 522, 42, "good"],
+    ["Under review", 265, 16, "bad"],
+    ["Flagged", 34, 24, "bad"],
+    ["Validation failed", dashboard ? Math.max(reported - values[0] - values[1] - values[2], 0) : 21, 2, "bad"],
+    ["Open incidents", 5, 1, "bad"],
+  ] as const;
+
+  const visibleRows = DEMO_ROWS.filter((row) => {
+    if (filter === "All" || filter === "Recent") return true;
+    if (filter === "Needs review") return row.issues > 0;
+    if (filter === "Flagged") return row.issues === 2;
+    if (filter === "Failed") return row.issues >= 3;
+    return true;
+  });
+
+  const toggleRow = (id: string) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const periodLabel = ["Day −1", "Election day", "Day +1", "Day +2"][period];
+
+  return (
+    <div className="ops-dashboard min-w-0">
+      <div className="mb-3 flex items-center gap-2.5">
+        <div className="flex flex-1 gap-[18px] overflow-x-auto">
+          {(["National", "Lagos", "Kano", "FCT"] as Scope[]).map((item) => (
+            <button
+              key={item}
+              onClick={() => setScope(item)}
+              className={`border-b-2 px-0.5 py-2 whitespace-nowrap ${scope === item ? "border-ink font-medium text-ink" : "border-transparent text-mut"}`}
             >
-              {elections.map((e) => (
-                <option key={e.id} value={e.id}>{e.name}</option>
-              ))}
-            </select>
-          )}
-          {elections.length === 0 && !loading && (
-            <Link href="/admin/elections" className="rounded-lg bg-[#155EEF] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2878FF] transition-colors">
-              + Create election
-            </Link>
-          )}
-          <button
-            onClick={exportCsv}
-            disabled={!d?.stateProgress?.length}
-            className="rounded-lg border border-[#1B2C52] px-3.5 py-2 text-xs font-medium text-[#9FB0CE] hover:text-white hover:border-[#2878FF] disabled:opacity-40 transition-colors"
-          >
-            Export CSV
-          </button>
-          <button onClick={refresh} title="Refresh" className="rounded-lg border border-[#1B2C52] p-2 text-[#4B6490] hover:text-white hover:border-[#2878FF] transition-colors">
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      {/* KPI grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total polling units"    value={loading ? "—" : (d?.totalPollingUnits     ?? 0)} />
-        <StatCard label="Reporting units"        value={loading ? "—" : (d?.reportingPollingUnits ?? 0)} color="success" />
-        <StatCard label="Pending units"          value={loading ? "—" : (d?.pendingPollingUnits   ?? 0)} color="warning" />
-        <StatCard label="Coverage"               value={loading ? "—" : (pct != null ? `${pct}%` : "—")} color="blue" />
-        <StatCard label="Validated published"    value={loading ? "—" : (d?.validatedSubmissions  ?? 0)} color="success" />
-        <StatCard label="Pending submissions"    value={loading ? "—" : (d?.pendingSubmissions    ?? 0)} color="warning" />
-        <StatCard label="Verification queue"     value={loading ? "—" : (d?.pendingSubmissions    ?? 0)} sub="Awaiting review" />
-        <StatCard label="System status"          value="Healthy" color="success" sub="API + PostGIS + WS" />
-      </div>
-
-      {/* Map + candidate performance */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-xl bg-[#0B1B3A] border border-[#1B2C52] p-4 lg:col-span-2 min-h-[380px] flex flex-col">
-          <div className="mb-3 text-sm font-semibold text-white">Nigeria coverage map</div>
-          <div className="flex-1 rounded-lg bg-[#091C42] overflow-hidden">
-            <NigeriaMap height={320} />
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[#0B1B3A] border border-[#1B2C52] flex flex-col">
-          <div className="border-b border-[#1B2C52] px-4 py-3 text-sm font-semibold text-white">Candidate performance</div>
-          <div className="flex-1 overflow-auto px-4 py-3">
-            {loading ? (
-              <div className="space-y-2">
-                {[1,2,3,4].map((i) => (
-                  <div key={i} className="h-9 rounded-lg bg-[#0E2350] animate-pulse" />
-                ))}
-              </div>
-            ) : d?.candidatePerformance?.length ? (
-              <ul className="space-y-2">
-                {d.candidatePerformance.slice(0, 8).map((c) => {
-                  const max = d.candidatePerformance[0]?.votes ?? 1;
-                  const barPct = max > 0 ? Math.round((c.votes / max) * 100) : 0;
-                  return (
-                    <li key={c.full_name} className="group">
-                      <div className="flex items-center justify-between text-sm mb-0.5">
-                        <span className="text-white font-medium truncate max-w-[140px]">{c.full_name}</span>
-                        <span className="tabular-nums text-[#9FB0CE] text-xs">{Number(c.votes).toLocaleString("en-NG")}</span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-[#1B2C52]">
-                        <div className="h-1.5 rounded-full bg-[#155EEF]" style={{ width: `${barPct}%` }} />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="text-sm text-[#4B6490]">No published results yet.</p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* State-by-state coverage table (merged from Analytics) + Recent activity */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-xl bg-[#0B1B3A] border border-[#1B2C52] overflow-hidden lg:col-span-2">
-          <div className="border-b border-[#1B2C52] px-4 py-3 text-sm font-semibold text-white flex items-center justify-between">
-            <span>State-by-state coverage</span>
-            <span className="text-xs text-[#4B6490]">{d?.stateProgress?.length ?? 0} states</span>
-          </div>
-          <div className="max-h-80 overflow-auto">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-[#0B1B3A]">
-                <tr className="border-b border-[#1B2C52] text-left">
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-widest text-[#4B6490]">State</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-widest text-[#4B6490]">Reporting</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-widest text-[#4B6490]">Total</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-widest text-[#4B6490]">Coverage</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1B2C52]">
-                {loading ? (
-                  <tr><td colSpan={4} className="px-4 py-6 text-center text-[#4B6490]">Loading…</td></tr>
-                ) : !d?.stateProgress?.length ? (
-                  <tr><td colSpan={4} className="px-4 py-8 text-center text-[#4B6490]">No geographic data yet.</td></tr>
-                ) : d.stateProgress.map((s) => {
-                  const tot = Number(s.total_units);
-                  const rep = Number(s.reporting_units);
-                  const p   = tot > 0 ? Math.round((rep / tot) * 100) : 0;
-                  return (
-                    <tr key={s.state_name} className="hover:bg-[#0E2350]">
-                      <td className="px-4 py-2.5 font-medium text-white">{s.state_name}</td>
-                      <td className="px-4 py-2.5 tabular-nums text-[#9FB0CE]">{rep}</td>
-                      <td className="px-4 py-2.5 tabular-nums text-[#9FB0CE]">{tot}</td>
-                      <td className="px-4 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <div className="h-1.5 w-24 rounded-full bg-[#1B2C52]">
-                            <div className="h-1.5 rounded-full bg-[#22C7E8]" style={{ width: `${p}%` }} />
-                          </div>
-                          <span className="text-xs text-[#9FB0CE] tabular-nums">{p}%</span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[#0B1B3A] border border-[#1B2C52]">
-          <div className="border-b border-[#1B2C52] px-4 py-3 text-sm font-semibold text-white">Recent activity</div>
-          <ul className="max-h-80 overflow-auto divide-y divide-[#1B2C52]">
-            {loading ? (
-              <li className="p-4 space-y-2">{[1,2,3,4].map((i) => <div key={i} className="h-7 rounded bg-[#0E2350] animate-pulse" />)}</li>
-            ) : d?.recentActivity?.length ? (
-              d.recentActivity.map((a, i) => (
-                <li key={i} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <span className="text-sm text-[#9FB0CE] truncate">{a.action}</span>
-                  <span className="shrink-0 text-xs text-[#4B6490]">{new Date(a.created_at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })}</span>
-                </li>
-              ))
-            ) : (
-              <li className="p-4 text-sm text-[#4B6490]">No recent activity.</li>
-            )}
-          </ul>
-        </div>
-      </div>
-
-      {/* Quick actions */}
-      <div className="rounded-xl bg-[#0B1B3A] border border-[#1B2C52] p-4">
-        <div className="text-sm font-semibold text-white mb-4">Quick actions</div>
-        <div className="flex flex-wrap gap-2">
-          {QUICK_ACTIONS.filter((a) => ADMIN_FEATURES[a.feature]).map((a) => (
-            <Link
-              key={a.href}
-              href={a.href}
-              className="rounded-lg border border-[#1B2C52] px-3 py-2 text-xs font-medium text-[#9FB0CE] hover:border-[#2878FF] hover:text-white transition-colors"
-            >
-              {a.label}
-            </Link>
+              {item}
+            </button>
           ))}
         </div>
+        <div className="flex rounded-[10px] bg-white p-[3px]">
+          {(["numbers", "percent"] as const).map((item) => (
+            <button
+              key={item}
+              onClick={() => setMode(item)}
+              className={`rounded-[7px] px-3 py-[5px] text-[12px] ${mode === item ? "bg-bg font-medium text-ink" : "text-mut"}`}
+            >
+              {item === "numbers" ? "In numbers" : "In percent"}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 rounded-[10px] bg-white p-[3px]">
+          <button aria-label="Previous day" onClick={() => setPeriod((period + 3) % 4)} className="grid h-7 w-7 place-items-center rounded-[7px] hover:bg-bg"><ChevronLeft size={15} /></button>
+          <span className="min-w-[84px] text-center text-[12px] font-medium">{periodLabel}</span>
+          <button aria-label="Next day" onClick={() => setPeriod((period + 1) % 4)} className="grid h-7 w-7 place-items-center rounded-[7px] hover:bg-bg"><ChevronRight size={15} /></button>
+        </div>
       </div>
+
+      <section className="mb-2.5 grid grid-cols-6 gap-2 [&_.kpi-add]:hidden xl:grid-cols-[repeat(6,minmax(0,1fr))_56px] [&_.kpi-add]:xl:grid">
+        {kpis.map(([label, value, change, tone]) => (
+          <div key={label} className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
+            <div className="truncate text-[11px] text-mut">{label}</div>
+            <div className="mt-0.5 text-[22px] font-medium leading-tight tracking-tight text-ink">
+              {mode === "percent" && label !== "Open incidents" ? `${Math.round((Number(value) / 1240) * 1000) / 10}%` : Number(value).toLocaleString()}
+              <small className={`ml-1.5 text-[11px] font-semibold ${tone === "good" ? "text-verified" : "text-failed"}`}>
+                {tone === "good" ? "↗" : "↘"}{change}
+              </small>
+            </div>
+          </div>
+        ))}
+        <button className="kpi-add grid min-h-[68px] place-items-center rounded-[12px] bg-card text-[20px] text-mut" aria-label="Add KPI"><Plus size={16} /></button>
+      </section>
+
+      <section className="mb-3.5 grid grid-cols-1 gap-2.5 xl:grid-cols-[1fr_1.35fr_1.1fr]">
+        <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
+          <div className="mb-2 flex h-[24px] items-center gap-2">
+            <h2 className="flex-1 text-[12px] font-medium">Submissions</h2>
+            <div className="flex rounded-[9px] bg-bg p-[3px]">
+              {["1h", "6h", "All"].map((item) => <button key={item} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${item === "All" ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
+            </div>
+          </div>
+          <Donut reported={reported} values={values} />
+        </div>
+
+        <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
+          <div className="mb-2 flex h-[24px] items-center gap-2">
+            <h2 className="flex-1 text-[12px] font-medium">Results received per hour</h2>
+            <div className="flex rounded-[9px] bg-bg p-[3px]">
+              {["Day −1", "Election day", "Day +1"].map((item, i) => <button key={item} onClick={() => setPeriod(i)} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${i === period ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
+            </div>
+          </div>
+          <LineChart />
+        </div>
+
+        <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
+          <div className="mb-2 flex h-[24px] items-center gap-2">
+            <h2 className="flex-1 text-[12px] font-medium">Verified per day</h2>
+            <div className="flex rounded-[9px] bg-bg p-[3px]">
+              {["7 days", "14 days"].map((item) => <button key={item} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${item === "7 days" ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
+            </div>
+          </div>
+          <BarChart />
+        </div>
+      </section>
+
+      <div className="mb-2 flex gap-[18px] overflow-x-auto px-0.5 text-mut">
+        {(["All", "Recent", "Needs review", "Flagged", "Failed"] as Filter[]).map((item) => (
+          <button key={item} onClick={() => setFilter(item)} className={`whitespace-nowrap border-b-2 px-0.5 pb-2 pt-1 ${filter === item ? "border-ink font-medium text-ink" : "border-transparent"}`}>{item}</button>
+        ))}
+      </div>
+
+      <section className="overflow-hidden rounded-[12px] bg-card px-2 pb-3 pt-1">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[860px] border-collapse">
+            <thead>
+              <tr className="text-left text-[12px] text-mut">
+                <th className="w-7 px-2 py-2.5 font-normal"></th>
+                <th className="px-2 py-2.5 font-normal">Unit ID</th>
+                <th className="px-2 py-2.5 font-normal">Votes cast ⇅</th>
+                <th className="px-2 py-2.5 font-normal">Observer</th>
+                <th className="px-2 py-2.5 font-normal">Verifier</th>
+                <th className="px-2 py-2.5 font-normal">Time</th>
+                <th className="px-2 py-2.5 font-normal">Issues</th>
+                <th className="px-2 py-2.5 font-normal">Note</th>
+                <th className="px-2 py-2.5 font-normal">LGA</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading
+                ? DEMO_ROWS.map((row) => (
+                    <tr key={row.id} className="border-t border-line">
+                      <td colSpan={9} className="px-2 py-2.5 text-mut">{row.id}</td>
+                    </tr>
+                  ))
+                : visibleRows.map((row) => (
+                    <tr key={row.id} className={`border-t border-line ${selected.has(row.id) ? "bg-selected" : ""}`}>
+                      <td className="px-2 py-2.5">
+                        <button
+                          onClick={() => toggleRow(row.id)}
+                          aria-label={`Select ${row.id}`}
+                          className={`grid h-3.5 w-3.5 place-items-center rounded-[4px] border ${selected.has(row.id) ? "border-brand bg-brand after:h-[7px] after:w-1 after:rotate-45 after:border-b-[1.6px] after:border-r-[1.6px] after:border-white after:content-['']" : "border-check-border"}`}
+                        />
+                      </td>
+                      <td className="px-2 py-2.5">{row.id}<span className="ml-1.5 inline-block h-2.5 w-2.5 rounded-[3px] border border-mut align-middle" /></td>
+                      <td className="px-2 py-2.5">{row.votes.toLocaleString()}</td>
+                      <td className="px-2 py-2.5"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i className="grid h-5 w-5 place-items-center rounded-full bg-[#EEE] text-[8px] font-semibold not-italic text-[#666]">{initials(row.observer)}</i>{row.observer}</span></td>
+                      <td className="px-2 py-2.5"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i className="grid h-5 w-5 place-items-center rounded-full bg-[#EEE] text-[8px] font-semibold not-italic text-[#666]">{initials(row.verifier)}</i>{row.verifier}</span></td>
+                      <td className="px-2 py-2.5">{row.time}</td>
+                      <td className={`px-2 py-2.5 font-semibold ${row.issues === 0 ? "" : row.issues > 1 ? "text-failed" : "text-review"}`}>{row.issues}</td>
+                      <td className="px-2 py-2.5">{row.note}</td>
+                      <td className="px-2 py-2.5"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i className="grid h-5 w-5 place-items-center rounded-full bg-[#EEE] text-[8px] font-semibold not-italic text-[#666]">{initials(row.lga)}</i>{row.lga}</span></td>
+                    </tr>
+                  ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-1 flex gap-1 px-0.5">
+          {[1, 2, 3, 4].map((page) => <button key={page} className={`grid h-6 min-w-6 place-items-center rounded-full ${page === 1 ? "bg-pill font-medium text-ink" : "text-mut"}`}>{page}</button>)}
+        </div>
+      </section>
+
+      <p className="mt-2.5 text-[11px] text-mut">Simulated demonstration data. Not official election results. Unreported units are missing, never counted as zero.</p>
     </div>
   );
 }

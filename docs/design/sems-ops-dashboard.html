@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SEMS Command Center</title>
+<meta name="claude:search" content="SEMS election monitoring operations dashboard in a clean grey and white style with green accent: KPI strip, status donut, results line chart with hover tooltip, bar chart, and a tabbed verification table with pagination. Demo data only.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#F1F1F1;--page:#E9E9E9;--card:#fff;--ink:#1D1D1F;--mut:#8C8C92;--line:#ECECEC;--g:#2E9B3E;--g2:#E7F3E9;--am:#E2A03F;--or:#D9822B;--rd:#C4504B;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:12px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+button:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.page{padding:22px}
+.frame{max-width:1360px;margin:0 auto;border:1.5px solid #2A2A2D;border-radius:16px;background:var(--bg);padding:14px;display:grid;grid-template-columns:50px 1fr;gap:14px}
+.rail{background:var(--card);border-radius:12px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:calc(100vh - 80px)}
+.lg{font-weight:700;color:var(--g);font-size:13px;margin:2px 0 10px;letter-spacing:-.02em}
+.ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--mut)}
+.ic:hover{background:#F4F4F4}.ic.on{background:var(--g2);color:var(--g)}
+.ic svg{width:17px;height:17px}
+.sp{flex:1}
+.wrap{min-width:0}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tabs{display:flex;gap:18px;flex:1;overflow-x:auto}
+.tab{padding:8px 2px;color:var(--mut);border-bottom:2px solid transparent;white-space:nowrap}
+.tab.on{color:var(--ink);border-color:var(--ink);font-weight:500}
+.seg{display:flex;background:var(--card);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:5px 11px;border-radius:7px;color:var(--mut)}
+.seg button.on{background:#F1F1F1;color:var(--ink);font-weight:500}
+.seg.sm button{padding:3px 8px;font-size:11px}
+.nav{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:3px}
+.nav button{width:28px;height:28px;border-radius:7px;font-size:14px}
+.nav button:hover{background:#F1F1F1}
+.nav span{min-width:84px;text-align:center;font-weight:500}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr) 56px;gap:8px;margin-bottom:10px}
+.k .l{color:var(--mut);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k .v{font-size:22px;font-weight:500;margin-top:2px;letter-spacing:-.02em}
+.k .v small{font-size:11px;font-weight:600;margin-left:6px}
+.good{color:var(--g)}.bad{color:var(--rd)}
+.k.add{display:grid;place-items:center;color:var(--mut);font-size:20px}
+.row3{display:grid;grid-template-columns:1fr 1.35fr 1.1fr;gap:10px;margin-bottom:14px}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hd h2{font-size:12px;font-weight:500;margin:0;flex:1}
+svg.ch{display:block;width:100%;height:auto;overflow:visible}
+.donut{display:flex;align-items:center;gap:14px;height:150px}
+.donut svg{width:132px;flex:none}
+.leg{display:grid;gap:9px}
+.leg div{display:flex;gap:7px;align-items:flex-start;line-height:1.2}
+.leg i{width:3px;height:26px;border-radius:2px;flex:none}
+.leg b{font-weight:600;display:block;font-size:12px}
+.leg span{color:var(--mut);font-size:11px}
+.sub{display:flex;gap:18px;margin-bottom:8px}
+.sub{color:var(--mut)}
+.ft{display:flex;gap:18px;color:var(--mut);padding:4px 2px 10px;overflow-x:auto}
+.ft button{padding:6px 2px;border-bottom:2px solid transparent;white-space:nowrap}
+.ft button.on{color:var(--ink);border-color:var(--ink);font-weight:500}
+.tw{overflow-x:auto;padding:4px 6px}
+table{width:100%;border-collapse:collapse;min-width:860px}
+th{text-align:left;color:var(--mut);font-weight:400;padding:10px 8px;white-space:nowrap}
+th button{color:var(--mut)}
+td{padding:11px 8px;border-top:1px solid var(--line);vertical-align:middle}
+tr.sel td{background:#F6FAF6}
+.cb{width:14px;height:14px;border:1.5px solid #C8C8CC;border-radius:4px;display:inline-grid;place-items:center;vertical-align:middle}
+.cb.on{background:var(--g);border-color:var(--g)}
+.cb.on:after{content:"";width:4px;height:7px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.cp{width:11px;height:11px;border:1.4px solid var(--mut);border-radius:3px;display:inline-block;margin-left:6px;vertical-align:middle}
+.who{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.who i{width:20px;height:20px;border-radius:50%;background:#EEE;display:grid;place-items:center;font-style:normal;font-size:8px;font-weight:600;color:#666}
+.sc{font-weight:600}
+.pg{display:flex;gap:4px;padding:12px 2px 0}
+.pg button{min-width:24px;height:24px;border-radius:12px;color:var(--mut)}
+.pg button.on{background:#E4E4E4;color:var(--ink);font-weight:500}
+.demo{color:var(--mut);font-size:11px;margin-top:10px}
+.tt{pointer-events:none}
+@media(max-width:1100px){.row3{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}.k.add{display:none}}
+@media(max-width:700px){.page{padding:0}.frame{border:0;border-radius:0;grid-template-columns:1fr;padding:10px}.rail{flex-direction:row;min-height:0;overflow-x:auto}.lg{margin:0 8px 0 4px}.sp{display:none}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="page"><div class="frame">
+<aside class="rail" id="rail"></aside>
+<div class="wrap">
+  <div class="top">
+    <div class="tabs" id="scope"></div>
+    <div class="seg" id="mode"></div>
+    <div class="nav"><button id="pv" aria-label="Previous day">‹</button><span id="dl"></span><button id="nx" aria-label="Next day">›</button></div>
+  </div>
+  <section class="kpis" id="kpis"></section>
+  <section class="row3">
+    <div class="card"><div class="hd"><h2>Submissions</h2><div class="seg sm" id="s1"></div></div><div class="donut"><svg id="donut" viewBox="0 0 120 120" role="img" aria-label="Submission status split"></svg><div class="leg" id="leg"></div></div></div>
+    <div class="card"><div class="hd"><h2>Results received per hour</h2><div class="seg sm" id="s2"></div></div><svg class="ch" id="line" viewBox="0 0 520 190" role="img" aria-label="Results received per hour compared with previous day"></svg></div>
+    <div class="card"><div class="hd"><h2>Verified per day</h2><div class="seg sm" id="s3"></div></div><svg class="ch" id="bars" viewBox="0 0 400 190" role="img" aria-label="Verified results per day"></svg></div>
+  </section>
+  <div class="ft" id="ft"></div>
+  <section class="card" style="padding:6px 8px 12px">
+    <div class="tw"><table><thead><tr><th style="width:26px"></th><th>Unit ID</th><th><button id="so">Votes cast ⇅</button></th><th>Observer</th><th>Verifier</th><th>Time</th><th>Issues</th><th>Note</th><th>LGA</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="pg" id="pg"></div>
+  </section>
+  <p class="demo">Simulated demonstration data. Not official election results. Unreported units are missing, never counted as zero.</p>
+</div>
+</div></div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},seed=1;
+function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+var IC=["M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z","M12 3l9 5-9 5-9-5zM3 13l9 5 9-5","M12 3a9 9 0 1 0 9 9h-9z","M5 12l4 4 10-10","M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20c0-3 3-5 7-5s7 2 7 5"];
+function ico(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>'}
+var names=["Command center","Elections","Results","Verification","Observers"];
+$("rail").innerHTML='<div class="lg">SEMS</div>'+IC.map(function(p,i){return '<button class="ic'+(i?'':' on')+'" title="'+names[i]+'" aria-label="'+names[i]+'">'+ico(p)+'</button>'}).join("")+'<div class="sp"></div><button class="ic" title="Reports" aria-label="Reports">'+ico("M6 3h9l4 4v14H6zM14 3v5h5")+'</button><button class="ic" title="Settings" aria-label="Settings">'+ico("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2L9.500 3 6.500 4l.5 2L5.500 7.500 3.500 7 2.500 10l2 1v2l-2 1 1 3 2-.5 1.500 1.500-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.500-1.500 2 .5 1-3-2-1z")+'</button>';
+
+var S=0,D=1,M="n",ts=[0,0,0],T=0,PG=0,SORT=0,SEL={},rows=[];
+var scopes=[["National",1],["Lagos",.2],["Kano",.17],["FCT",.07]],dl=["Day −1","Election day","Day +1","Day +2"],cov=[.35,.7,.88,.95];
+function sg(el,arr,get,set){$(el).innerHTML=arr.map(function(x,i){return '<button class="'+(i===get()?'on':'')+'" data-i="'+i+'">'+x+'</button>'}).join("");[].forEach.call($(el).children,function(b){b.onclick=function(){set(+b.dataset.i);render()}})}
+function shell(){
+ $("scope").innerHTML=scopes.map(function(s,i){return '<button class="tab'+(i===S?' on':'')+'" data-i="'+i+'">'+s[0]+'</button>'}).join("");
+ [].forEach.call($("scope").children,function(b){b.onclick=function(){S=+b.dataset.i;PG=0;SEL={};render()}});
+ sg("mode",["In numbers","In percent"],function(){return M==="n"?0:1},function(i){M=i?"p":"n"});
+ $("dl").textContent=dl[D];
+}
+$("pv").onclick=function(){D=(D+3)%4;PG=0;render()};$("nx").onclick=function(){D=(D+1)%4;PG=0;render()};
+function render(){shell();seed=S*13+D*7+3;
+ var P=Math.round(1240*scopes[S][1]),R=Math.round(P*cov[D]*(.97+rnd()*.06)),V=Math.round(R*(.55+D*.07)),F=Math.round(R*.04),X=Math.round(R*.025),U=R-V-F-X,I=Math.round(2+rnd()*8*scopes[S][1]+S);
+ var k=[["Units reported",R,Math.round(R*.06),1,P],["Verified",V,Math.round(V*.08),1,P],["Under review",U,Math.round(U*.06),0,P],["Flagged",F,Math.round(1+rnd()*5),0,P],["Validation failed",X,Math.round(rnd()*3),0,P],["Open incidents",I,Math.round(rnd()*3),0,0]];
+ $("kpis").innerHTML=k.map(function(x,i){var up=i===2?false:rnd()>.4,cl=(up===!!x[3])?"good":"bad";var val=M==="p"&&x[4]?Math.round(x[1]/x[4]*1000)/10+"%":x[1].toLocaleString();return '<div class="card k"><div class="l">'+x[0]+'</div><div class="v">'+val+'<small class="'+cl+'">'+(up?"↗":"↘")+x[2]+'</small></div></div>'}).join("")+'<div class="card k add">+</div>';
+ sg("s1",["1h","6h","All"],function(){return ts[0]},function(i){ts[0]=i});sg("s2",["Day −1","Election day","Day +1"],function(){return Math.min(D,2)},function(i){D=i});sg("s3",["7 days","14 days"],function(){return ts[2]},function(i){ts[2]=i});
+ donut([["Verified",V,"#2E9B3E"],["Under review",U,"#E2A03F"],["Flagged",F,"#D9822B"],["Failed",X,"#C4504B"]],R);
+ line();bars();rowsGen(R);ft();tbl();
+}
+function donut(a,R){var c=2*Math.PI*44,o=0,h="";a.forEach(function(s){var l=s[1]/R*c;h+='<circle cx="60" cy="60" r="44" fill="none" stroke="'+s[2]+'" stroke-width="12" stroke-dasharray="'+Math.max(l-1.5,0)+' '+(c-l+1.5)+'" stroke-dashoffset="'+(-o)+'" transform="rotate(-90 60 60)"/>';o+=l});
+ $("donut").innerHTML=h+'<text x="60" y="57" text-anchor="middle" font-size="9" fill="#8C8C92">Reported</text><text x="60" y="73" text-anchor="middle" font-size="18" font-weight="500" fill="#1D1D1F">'+R.toLocaleString()+'</text>';
+ $("leg").innerHTML=a.map(function(s){return '<div><i style="background:'+s[2]+'"></i><span><b>'+Math.round(s[1]/R*100)+'%</b>'+s[0]+'</span></div>'}).join("")}
+function path(p){var d="M"+p[0][0]+","+p[0][1];for(var i=0;i<p.length-1;i++){var a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c;d+=" C"+(b[0]+(c[0]-a[0])/7)+","+(b[1]+(c[1]-a[1])/7)+" "+(c[0]-(e[0]-b[0])/7)+","+(c[1]-(e[1]-b[1])/7)+" "+c[0]+","+c[1]}return d}
+function line(){var W=520,H=190,L=34,B=22,T0=8,n=16,mx=300,sh=[.15,.3,.5,.7,.9,1,.85,.7,.6,.7,.8,.65,.5,.35,.25,.15],f=[.45,1,.6,.3][D]*scopes[S][1]+(S?0:0),cur=[],pr=[],i;
+ f=[.45,1,.6,.3][D];for(i=0;i<n;i++){cur.push(Math.round(280*f*sh[i]*(.85+rnd()*.3)*(S?scopes[S][1]*3:1)));pr.push(Math.round(190*sh[i]*(.8+rnd()*.3)*(S?scopes[S][1]*3:1)))}
+ mx=Math.max(100,Math.ceil(Math.max.apply(null,cur.concat(pr))/50)*50);
+ var X=function(i){return L+i*(W-L-6)/(n-1)},Y=function(v){return T0+(H-T0-B)*(1-v/mx)},g="",xs="";
+ [0,.25,.5,.75,1].forEach(function(t){var v=Math.round(mx*t);g+='<line x1="'+L+'" x2="'+(W-6)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#EFEFEF"/><text x="0" y="'+(Y(v)+3)+'" fill="#8C8C92" font-size="9">'+v+'</text>'});
+ for(i=0;i<n;i+=3)xs+='<text x="'+X(i)+'" y="'+(H-6)+'" fill="#8C8C92" font-size="9" text-anchor="middle">'+(7+i)+':00</text>';
+ var a=cur.map(function(v,i){return[X(i),Y(v)]}),b=pr.map(function(v,i){return[X(i),Y(v)]});
+ $("line").innerHTML=g+xs+'<path d="'+path(b)+'" fill="none" stroke="#D2D2D6" stroke-width="2"/><path d="'+path(a)+'" fill="none" stroke="#2E9B3E" stroke-width="2"/><g id="cx" class="tt" style="display:none"><line id="cl" y1="'+T0+'" y2="'+(H-B)+'" stroke="#BDBDC2"/><circle id="c1" r="3.5" fill="#fff" stroke="#2E9B3E" stroke-width="2"/><circle id="c2" r="3.5" fill="#fff" stroke="#BDBDC2" stroke-width="2"/><g id="tp"><rect width="128" height="40" rx="8" fill="#fff" stroke="#E4E4E6"/><text id="t1" x="10" y="16" font-size="10.500" font-weight="500" fill="#2E9B3E"></text><text id="t2" x="10" y="31" font-size="10.500" fill="#8C8C92"></text></g></g><rect id="hit" x="'+L+'" y="0" width="'+(W-L)+'" height="'+H+'" fill="transparent"/>';
+ var el=$("hit");function mv(e){var r=$("line").getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,j=Math.max(0,Math.min(n-1,Math.round((x-L)/((W-L-6)/(n-1)))));$("cx").style.display="";$("cl").setAttribute("x1",X(j));$("cl").setAttribute("x2",X(j));$("c1").setAttribute("cx",X(j));$("c1").setAttribute("cy",Y(cur[j]));$("c2").setAttribute("cx",X(j));$("c2").setAttribute("cy",Y(pr[j]));var tx=X(j)>W-150?X(j)-138:X(j)+10;$("tp").setAttribute("transform","translate("+tx+","+Math.max(4,Y(cur[j])-20)+")");$("t1").textContent=(7+j)+":00  "+cur[j]+" results";$("t2").textContent="Previous day  "+pr[j]}
+ el.onmousemove=mv;el.onmouseleave=function(){$("cx").style.display="none"};el.ontouchmove=function(e){mv(e.touches[0])}}
+function bars(){var n=ts[2]?14:7,W=400,H=190,L=30,B=22,v=[],i,sel=n-2;for(i=0;i<n;i++)v.push(Math.round((60+rnd()*120)*(S?scopes[S][1]*3:1)));
+ var mx=Math.max(60,Math.ceil(Math.max.apply(null,v)/20)*20),bw=(W-L)/n,g="";
+ [0,.25,.5,.75,1].forEach(function(t){var y=8+(H-8-B)*(1-t);g+='<line x1="'+L+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#EFEFEF"/><text x="0" y="'+(y+3)+'" fill="#8C8C92" font-size="9">'+Math.round(mx*t)+'</text>'});
+ var h="";v.forEach(function(x,i){var bh=(H-8-B)*x/mx,x0=L+i*bw+bw*.18;h+='<g class="bg" data-i="'+i+'"><rect class="br" x="'+x0+'" y="'+(H-B-bh)+'" width="'+bw*.64+'" height="'+bh+'" rx="3" fill="'+(i===sel?"#2E9B3E":"#E4E4E6")+'"/></g>';if(n===7||i%2===0)h+='<text x="'+(x0+bw*.32)+'" y="'+(H-6)+'" fill="#8C8C92" font-size="9" text-anchor="middle">Day '+(i+1)+'</text>'});
+ $("bars").innerHTML=g+h+'<g id="bt" class="tt" style="display:none"><rect width="70" height="22" rx="7" fill="#fff" stroke="#E4E4E6"/><text id="btt" x="35" y="15" text-anchor="middle" font-size="10.500" font-weight="500"></text></g>';
+ [].forEach.call(document.querySelectorAll(".bg"),function(e){var i=+e.dataset.i;e.onmouseenter=function(){[].forEach.call(document.querySelectorAll(".br"),function(r,j){r.setAttribute("fill",j===i?"#2E9B3E":"#E4E4E6")});var x0=L+i*bw+bw*.5,bh=(H-8-B)*v[i]/mx;$("bt").style.display="";$("bt").setAttribute("transform","translate("+(x0-35)+","+(H-B-bh-28)+")");$("btt").textContent=v[i]+" verified"}})}
+var LG=["Ikeja","Surulere","Gwale","Garki","Bwari","Eti-Osa","Alimosho","Nassarawa"],OB=["Amina Bello","Hassan Sani","Chidi Okoro","Musa Yusuf","Ngozi Eze","Tunde Ade","Zainab Ali","Peter Obi-Jr"],VF=["Ifeoma N.","Daniel K.","Halima S.","Segun A."];
+var NT={rv:["Awaiting second review.","Result sheet photo is unclear.","Late submission, needs confirmation."],wa:["Candidate votes do not add up to valid votes.","Ballots cast exceed accredited voters."],er:["Accredited voters exceed registered voters.","Duplicate candidate in submission."]};
+function rowsGen(R){rows=[];var st=["rv","wa","er","rv","wa","rv","er","rv"];for(var i=0;i<16;i++){var s=st[i%8],o=OB[Math.floor(rnd()*8)],v=VF[Math.floor(rnd()*4)],n=NT[s];rows.push({id:"PU "+(10+Math.floor(rnd()*80))+"-"+(10+Math.floor(rnd()*80))+"-"+(100+i),vt:120+Math.floor(rnd()*660),o:o,v:v,tm:(8+Math.floor(rnd()*9))+":"+("0"+Math.floor(rnd()*60)).slice(-2),is:s==="rv"?0:s==="wa"?1+Math.floor(rnd()*2):2+Math.floor(rnd()*2),nt:n[Math.floor(rnd()*n.length)],lg:LG[Math.floor(rnd()*8)],s:s,i:i})}}
+var TAB=["All","Recent","Needs review","Flagged","Failed"],TF=[null,"recent","rv","wa","er"];
+function ft(){$("ft").innerHTML=TAB.map(function(t,i){return '<button class="'+(i===T?'on':'')+'" data-i="'+i+'">'+t+'</button>'}).join("");[].forEach.call($("ft").children,function(b){b.onclick=function(){T=+b.dataset.i;PG=0;tbl()}})}
+function ini(n){return n.split(" ").map(function(x){return x[0]}).join("").slice(0,2)}
+function tbl(){ft();var r=rows.filter(function(x){return !TF[T]||(TF[T]==="recent"?x.i<8:x.s===TF[T])});if(SORT)r=r.slice().sort(function(a,b){return SORT*(a.vt-b.vt)});var pp=4,pc=Math.max(1,Math.ceil(r.length/pp));PG=Math.min(PG,pc-1);
+ $("tb").innerHTML=r.slice(PG*pp,PG*pp+pp).map(function(x){return '<tr class="'+(SEL[x.id]?'sel':'')+'"><td><button class="cb'+(SEL[x.id]?' on':'')+'" data-id="'+x.id+'" aria-label="Select '+x.id+'"></button></td><td>'+x.id+'<span class="cp"></span></td><td>'+x.vt.toLocaleString()+'</td><td><span class="who"><i>'+ini(x.o)+'</i>'+x.o+'</span></td><td><span class="who"><i>'+ini(x.v)+'</i>'+x.v+'</span></td><td>'+x.tm+'</td><td class="sc '+(x.is?(x.is>1?"bad":"good"):"")+'" style="'+(x.is===1?"color:#D9822B":"")+'">'+x.is+'</td><td>'+x.nt+'</td><td><span class="who"><i>'+ini(x.lg)+'</i>'+x.lg+'</span></td></tr>'}).join("");
+ [].forEach.call($("tb").querySelectorAll(".cb"),function(b){b.onclick=function(){SEL[b.dataset.id]=!SEL[b.dataset.id];tbl()}});
+ var h="";for(var i=0;i<pc;i++)h+='<button class="'+(i===PG?'on':'')+'" data-i="'+i+'">'+(i+1)+'</button>';$("pg").innerHTML=h;[].forEach.call($("pg").children,function(b){b.onclick=function(){PG=+b.dataset.i;tbl()}})}
+$("so").onclick=function(){SORT=SORT===1?-1:1;tbl()};
+render();
+})();
+</script>
+</body>
+</html>
