@@ -17,11 +17,17 @@ export default function Login() {
   async function onLogin() {
     setBusy(true); setError(null);
     try {
-      const pair = await client.login({ email: email.trim(), password, devicePlatform: "ANDROID", deviceName: "Mobile" });
+      const identifier = email.trim();
+      const pair = await client.login({
+        ...(identifier.includes("@") ? { email: identifier } : { phone: identifier }),
+        password,
+        devicePlatform: "ANDROID",
+        deviceName: "Mobile",
+      });
       await setTokens(pair.accessToken, pair.refreshToken);
       await setUser(pair.user);
       registerForPush().catch(() => undefined);
-      router.replace("/(tabs)/home");
+      router.replace(pair.user.roles.includes("POLLING_UNIT_AGENT") ? "/(tabs)/agent-home" : "/(tabs)/home");
     } catch (e) { setError(e instanceof Error ? e.message : "Login failed"); } finally { setBusy(false); }
   }
 
@@ -32,7 +38,7 @@ export default function Login() {
         <Text style={styles.title}>SEMS</Text>
         <Text style={styles.sub}>Electoral monitoring &amp; transparency</Text>
 
-        <TextInput style={styles.input} placeholder="Email" placeholderTextColor={colors.coolGrey} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+        <TextInput style={styles.input} placeholder="Email or phone number" placeholderTextColor={colors.coolGrey} autoCapitalize="none" keyboardType="default" value={email} onChangeText={setEmail} />
         <TextInput style={styles.input} placeholder="Password" placeholderTextColor={colors.coolGrey} secureTextEntry value={password} onChangeText={setPassword} />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Pressable style={[styles.button, busy && { opacity: 0.6 }]} onPress={onLogin} disabled={busy} accessibilityRole="button" accessibilityLabel="Sign in">

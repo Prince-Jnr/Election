@@ -7,6 +7,7 @@ import { authRouter } from "./modules/auth.router";
 import { electionsRouter } from "./modules/elections.router";
 import { geographyRouter } from "./modules/geography.router";
 import { observersRouter } from "./modules/observers.router";
+import { agentsRouter } from "./modules/agents.router";
 import { observationsRouter } from "./modules/observations.router";
 import { resultsRouter } from "./modules/results.router";
 import { verificationRouter } from "./modules/verification.router";
@@ -16,6 +17,7 @@ import { analyticsRouter } from "./modules/analytics.router";
 import { notificationsRouter } from "./modules/notifications.router";
 import { adminRouter } from "./modules/admin.router";
 import { publicRouter } from "./modules/public.router";
+import { smsRouter } from "./modules/sms.router";
 import { syncRouter } from "./modules/sync.router";
 import { systemRouter } from "./modules/system.router";
 
@@ -38,8 +40,23 @@ export function createApp(): Express {
   });
 
   app.use(cors({ origin: env.corsOrigins, credentials: true }));
-  app.use(express.json({ limit: "25mb" }));
-  app.use(express.urlencoded({ extended: true, limit: "25mb" }));
+  app.use(
+    express.json({
+      limit: "25mb",
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
+      },
+    }),
+  );
+  app.use(
+    express.urlencoded({
+      extended: true,
+      limit: "25mb",
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
+      },
+    }),
+  );
   app.use(rateLimit({ windowMs: 60_000, max: 300, keyPrefix: "global" }));
 
   // request id
@@ -50,6 +67,8 @@ export function createApp(): Express {
   app.use(apiPrefix + "/elections", electionsRouter);
   app.use(apiPrefix + "/geography", geographyRouter);
   app.use(apiPrefix + "/observers", observersRouter);
+  app.use(apiPrefix + "/agents", agentsRouter);
+  app.use(apiPrefix + "/sms", smsRouter);
   app.use(apiPrefix + "/observations", observationsRouter);
   app.use(apiPrefix + "/results", resultsRouter);
   app.use(apiPrefix + "/verification", verificationRouter);

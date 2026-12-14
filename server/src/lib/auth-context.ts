@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db";
-import { observerProfiles, roles, userRoles, userScopeAssignments, users } from "../db/schema";
+import { observerProfiles, pollingUnitAgents, roles, userRoles, userScopeAssignments, users } from "../db/schema";
 import { effectivePermissions, type Actor, type GeographicScope } from "@ewn/permissions";
 import type { RoleName } from "@ewn/contracts";
 import { unauthorized } from "./errors";
@@ -8,6 +8,7 @@ import { verifyAccessToken } from "./jwt";
 
 export interface RequestActor extends Actor {
   observerId: string | null;
+  agentId: string | null;
   sessionId: string;
 }
 
@@ -32,8 +33,16 @@ export async function loadActor(userId: string, sessionId: string): Promise<Requ
   }));
 
   const [observer] = await db.select({ id: observerProfiles.id }).from(observerProfiles).where(eq(observerProfiles.userId, userId)).limit(1);
+  const [agent] = await db
+    .select({ id: pollingUnitAgents.id, status: pollingUnitAgents.status, deletedAt: pollingUnitAgents.deletedAt })
+    .from(pollingUnitAgents)
+    .where(eq(pollingUnitAgents.userId, userId))
+    .limit(1);
 
-  // custom permissions granted directly are stored in roles table permission "custom:*"; kept simple here
+  if (agent && (agent.deletedAt || agent.status === "DISABLED")) {
+    throw unauthorized("Agent account is disabled");
+  }
+
   const permissions = effectivePermissions(roleNames, []);
 
   return {
@@ -42,6 +51,7 @@ export async function loadActor(userId: string, sessionId: string): Promise<Requ
     permissions,
     geographicScopes,
     observerId: observer?.id ?? null,
+    agentId: agent?.id ?? null,
     sessionId,
   };
 }

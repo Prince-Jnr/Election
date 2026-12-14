@@ -2,7 +2,7 @@ import { Router } from "express";
 import { desc, eq } from "drizzle-orm";
 import { resultSubmissionSchema, type ResultStatus } from "@ewn/contracts";
 import { db } from "../db";
-import { pollingUnits, resultCandidateVotes, resultSubmissionVersions, resultSubmissions, syncReceipts, users } from "../db/schema";
+import { evidenceLinks, pollingUnits, resultCandidateVotes, resultDiscrepancies, resultSubmissionVersions, resultSubmissions, submissionAnomalyFlags, syncReceipts, users } from "../db/schema";
 import { asyncHandler, authenticate, created, ok, requirePermission } from "../lib/http";
 import { notFound } from "../lib/errors";
 import { createResultSubmission } from "../services/results.service";
@@ -68,7 +68,10 @@ async function loadFull(id: string) {
   const [sub] = await db.select().from(resultSubmissions).where(eq(resultSubmissions.id, id)).limit(1);
   if (!sub) throw notFound("Result not found");
   const votes = await db.select().from(resultCandidateVotes).where(eq(resultCandidateVotes.resultSubmissionId, id));
-  return { ...sub, candidateVotes: votes };
+  const anomalies = await db.select().from(submissionAnomalyFlags).where(eq(submissionAnomalyFlags.targetId, id));
+  const discrepancies = await db.select().from(resultDiscrepancies).where(eq(resultDiscrepancies.resultSubmissionId, id));
+  const evidence = await db.select().from(evidenceLinks).where(eq(evidenceLinks.targetId, id));
+  return { ...sub, candidateVotes: votes, anomalyFlags: anomalies, discrepancies, evidenceLinks: evidence };
 }
 
 resultsRouter.get("/:id", authenticate, asyncHandler(async (req, res) => { ok(res, await loadFull(req.params.id!)); }));

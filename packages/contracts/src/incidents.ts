@@ -17,7 +17,9 @@ export const incidentSchema = z.object({
   longitude: z.number().min(-180).max(180).optional(),
   evidenceIds: z.array(z.string().uuid()).optional(),
   isPublic: z.boolean().default(false),
-  source: z.enum(["WEB", "ANDROID", "IOS", "OFFLINE_SYNC"]).default("WEB"),
+  isUrgent: z.boolean().default(false),
+  isPanic: z.boolean().default(false),
+  source: z.enum(["WEB", "ANDROID", "IOS", "OFFLINE_SYNC", "SMS"]).default("WEB"),
 });
 export type IncidentInput = z.infer<typeof incidentSchema>;
 

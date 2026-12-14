@@ -16,6 +16,7 @@ export const CORE_ROLES: readonly RoleName[] = [
   "NATIONAL_COORDINATOR",
   "VERIFICATION_OFFICER",
   "OBSERVER",
+  "POLLING_UNIT_AGENT",
   "ANALYST",
 ];
 

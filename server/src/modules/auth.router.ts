@@ -2,8 +2,9 @@ import { Router } from "express";
 import { and, eq, isNull } from "drizzle-orm";
 import { loginSchema, refreshSchema, type RoleName, type SessionUser } from "@ewn/contracts";
 import { effectivePermissions } from "@ewn/permissions";
+import { normalizePhoneE164 } from "@ewn/validation";
 import { db } from "../db";
-import { observerProfiles, roles, sessions, userRoles, userScopeAssignments, users, authEvents } from "../db/schema";
+import { observerProfiles, pollingUnitAgents, roles, sessions, userRoles, userScopeAssignments, users, authEvents } from "../db/schema";
 import { asyncHandler, authenticate, ok, rateLimit, requirePermission } from "../lib/http";
 import { badRequest, unauthorized } from "../lib/errors";
 import { verifyPassword, hashToken } from "../lib/password";
@@ -21,6 +22,7 @@ async function buildSessionUser(userId: string): Promise<SessionUser> {
   const roleNames = roleRows.map((r) => r.name as RoleName);
   const scopeRows = await db.select().from(userScopeAssignments).where(eq(userScopeAssignments.userId, userId));
   const [observer] = await db.select({ id: observerProfiles.id }).from(observerProfiles).where(eq(observerProfiles.userId, userId)).limit(1);
+  const [agent] = await db.select({ id: pollingUnitAgents.id }).from(pollingUnitAgents).where(eq(pollingUnitAgents.userId, userId)).limit(1);
   return {
     id: user.id,
     email: user.email,
@@ -28,6 +30,7 @@ async function buildSessionUser(userId: string): Promise<SessionUser> {
     roles: roleNames,
     permissions: effectivePermissions(roleNames),
     observerId: observer?.id ?? null,
+    agentId: agent?.id ?? null,
     geographicScopes: scopeRows.map((s) => ({ level: s.level, stateId: s.stateId, lgaId: s.lgaId, wardId: s.wardId, pollingUnitId: s.pollingUnitId })),
     mfaEnabled: user.mfaEnabled,
   };
@@ -62,14 +65,30 @@ authRouter.post(
   rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "login" }),
   asyncHandler(async (req, res) => {
     const input = loginSchema.parse(req.body);
-    const [user] = await db.select().from(users).where(eq(users.email, input.email.toLowerCase())).limit(1);
+    let user: typeof users.$inferSelect | undefined;
+    if (input.email) {
+      [user] = await db.select().from(users).where(eq(users.email, input.email.toLowerCase())).limit(1);
+    } else if (input.phone) {
+      const normalized = normalizePhoneE164(input.phone) ?? input.phone.trim();
+      const [agent] = await db.select().from(pollingUnitAgents).where(eq(pollingUnitAgents.phoneE164, normalized)).limit(1);
+      if (agent) {
+        [user] = await db.select().from(users).where(eq(users.id, agent.userId)).limit(1);
+      } else {
+        [user] = await db.select().from(users).where(eq(users.phone, normalized)).limit(1);
+      }
+    }
     const ip = req.ip;
     if (!user || user.deletedAt) {
-      await db.insert(authEvents).values({ userId: null, type: "LOGIN_FAILED", ip: ip ?? null, metadata: { email: input.email } });
-      throw unauthorized("Invalid email or password");
+      await db.insert(authEvents).values({ userId: null, type: "LOGIN_FAILED", ip: ip ?? null, metadata: { email: input.email ?? null } });
+      throw unauthorized("Invalid credentials");
     }
     if (user.lockedUntil && user.lockedUntil > new Date()) throw unauthorized("Account temporarily locked. Try again later.");
     if (user.status !== "ACTIVE") throw unauthorized("Account is suspended or deactivated");
+
+    const [agentRow] = await db.select({ status: pollingUnitAgents.status, deletedAt: pollingUnitAgents.deletedAt }).from(pollingUnitAgents).where(eq(pollingUnitAgents.userId, user.id)).limit(1);
+    if (agentRow && (agentRow.deletedAt || agentRow.status === "DISABLED")) {
+      throw unauthorized("Agent account is disabled");
+    }
 
     const valid = await verifyPassword(input.password, user.passwordHash);
     if (!valid) {

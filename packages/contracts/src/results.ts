@@ -30,9 +30,11 @@ export const resultSubmissionSchema = z.object({
   candidateVotes: z.array(candidateVoteSchema).min(1),
   observerNotes: z.string().max(4000).optional(),
   evidenceIds: z.array(z.string().uuid()).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
   submittedAt: z.string().datetime().optional(),
   /** Echo of locally entered values for audit; server stores both raw and validated. */
-  source: z.enum(["WEB", "ANDROID", "IOS", "OFFLINE_SYNC"]).default("WEB"),
+  source: z.enum(["WEB", "ANDROID", "IOS", "OFFLINE_SYNC", "SMS"]).default("WEB"),
 });
 export type ResultSubmissionInput = z.infer<typeof resultSubmissionSchema>;
 

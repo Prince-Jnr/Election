@@ -16,7 +16,7 @@ const ADMIN_ROLES = new Set([
 
 export default function AuthPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,18 +29,23 @@ export default function AuthPage() {
       const res = await fetch("/api/v1/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, devicePlatform: "WEB" }),
+        body: JSON.stringify({
+          ...(identifier.includes("@") ? { email: identifier.trim() } : { phone: identifier.trim() }),
+          password,
+          devicePlatform: "WEB",
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error?.message ?? "Login failed. Check your credentials.");
 
       const roles: string[] = json.data.user.roles ?? [];
       const hasAdminRole = roles.some((role) => ADMIN_ROLES.has(role));
+      const isPollingUnitAgent = roles.includes("POLLING_UNIT_AGENT");
 
       localStorage.removeItem("ewn.accessToken");
       localStorage.removeItem("ewn.refreshToken");
       localStorage.setItem("ewn.user", JSON.stringify(json.data.user));
-      router.push(hasAdminRole ? "/admin" : "/observer");
+      router.push(hasAdminRole ? "/admin" : isPollingUnitAgent ? "/agent" : "/observer");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -79,8 +84,8 @@ export default function AuthPage() {
           {error && <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">{error}</div>}
           <form onSubmit={login} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Email address</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" className={INPUT} autoComplete="username" />
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Email or phone number</label>
+              <input type="text" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required placeholder="you@example.com or +234…" className={INPUT} autoComplete="username" />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Password</label>

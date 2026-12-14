@@ -34,6 +34,9 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-notifications",
+      "expo-background-task",
+      ["expo-location", { "locationWhenInUsePermission": "SEMS uses your location to confirm polling-unit check-ins." }],
+      ["expo-audio", { "microphonePermission": "SEMS uses the microphone only when you record optional incident evidence." }],
       ["expo-camera", { "cameraPermission": "SEMS needs camera access to capture evidence." }],
       ["expo-image-picker", { "photosPermission": "SEMS needs photo library access to attach evidence.", "cameraPermission": "SEMS needs camera access to capture evidence." }],
       ["expo-splash-screen", { "backgroundColor": "#06142F" }]

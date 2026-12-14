@@ -7,13 +7,14 @@ import { synchronize } from "../../src/sync";
 import { pendingCount } from "../../src/db";
 import { useState } from "react";
 import { unlockWithBiometric } from "../../src/biometric";
+import { unregisterBackgroundSync } from "../../src/background-sync";
 
 export default function More() {
   const router = useRouter();
   const [msg, setMsg] = useState<string | null>(null);
 
   async function syncNow() { const s = await synchronize(); setMsg(`Received ${s.received}, duplicates ${s.duplicate}, failed ${s.failed}. Pending: ${await pendingCount()}`); }
-  async function logout() { await synchronize().catch(() => undefined); await clearSecure(); router.replace("/login"); }
+  async function logout() { await synchronize().catch(() => undefined); await unregisterBackgroundSync().catch(() => undefined); await clearSecure(); router.replace("/login"); }
   async function bio() { const ok = await unlockWithBiometric(); setMsg(ok ? "Biometric unlock succeeded" : "Biometric unlock unavailable/failed"); }
 
   return (

@@ -1,8 +1,23 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { adminFetch } from "@/lib/admin-api";
+import { useControlRoom } from "@/lib/use-control-room";
+
+const NigeriaMap = dynamic(
+  () => import("@/components/map/nigeria-map").then((m) => m.NigeriaMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[320px] items-center justify-center rounded-[12px] border border-line bg-subtle text-[12px] text-mut">
+        Loading map…
+      </div>
+    ),
+  },
+);
 
 interface Dashboard {
   totalPollingUnits: number;
@@ -158,6 +173,7 @@ export default function CommandCenter() {
   const [mode, setMode] = useState<"numbers" | "percent">("numbers");
   const [period, setPeriod] = useState(1);
   const [loading, setLoading] = useState(true);
+  const { overview: agentOverview, transport } = useControlRoom();
 
   useEffect(() => {
     let active = true;
@@ -302,6 +318,97 @@ export default function CommandCenter() {
               )}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section className="mt-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-[12px] font-semibold text-ink">Polling unit agents & live control room</h2>
+            <span className="inline-flex items-center gap-1 rounded-[7px] bg-card px-2 py-0.5 text-[11px] text-mut border border-line">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${transport === "realtime" ? "bg-brand" : "bg-review"}`}
+                aria-hidden="true"
+              />
+              {transport === "realtime" ? "Realtime" : "Polling 12s"}
+            </span>
+          </div>
+          <Link
+            href="/admin/agents"
+            className="text-[11px] font-medium text-brand hover:underline"
+          >
+            Manage agents & inbox →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {[
+            ["PUs with an agent", agentOverview?.kpis.pusWithAgent ?? 0],
+            ["Checked in", agentOverview?.kpis.checkedIn ?? 0],
+            ["Results received", agentOverview?.kpis.resultsReceived ?? 0],
+            ["Open incidents", agentOverview?.kpis.openIncidents ?? 0],
+          ].map(([label, count]) => (
+            <div key={label} className="rounded-[12px] bg-card px-[14px] py-[12px]">
+              <div className="text-[12px] font-medium text-ink">{label}</div>
+              <div className="mt-2.5 text-[22px] font-semibold leading-none tabular-nums text-ink">
+                {Number(count).toLocaleString("en-NG")}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-[12px] font-medium text-ink">Field status map</h3>
+              {(agentOverview?.kpis.activePanicAlerts ?? 0) > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FAECEB] px-2 py-0.5 text-[11px] font-semibold text-failed">
+                  <AlertTriangle size={11} />
+                  {agentOverview?.kpis.activePanicAlerts} panic alert{(agentOverview?.kpis.activePanicAlerts ?? 0) > 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
+            <NigeriaMap height={320} puStatuses={agentOverview?.puStatuses} />
+          </div>
+
+          <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-[12px] font-medium text-ink">Live field feed</h3>
+              <span className="text-[11px] text-mut">Check-ins, checkpoints, results, incidents</span>
+            </div>
+            {!agentOverview || agentOverview.liveFeed.length === 0 ? (
+              <div className="flex h-[320px] items-center justify-center text-[12px] text-mut">
+                No agent check-ins or submissions yet.
+              </div>
+            ) : (
+              <ul className="max-h-[320px] divide-y divide-line overflow-y-auto pr-1">
+                {agentOverview.liveFeed.slice(0, 20).map((ev) => (
+                  <li key={`${ev.kind}-${ev.id}`} className="py-2 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="rounded-[5px] bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink">
+                          {ev.kind.replace("_", " ")}
+                        </span>
+                        <span className="truncate font-medium text-ink">{ev.agentName}</span>
+                        {ev.pollingUnitCode && (
+                          <span className="font-mono text-[10px] text-mut">{ev.pollingUnitCode}</span>
+                        )}
+                        {ev.isUrgent && (
+                          <span className="rounded-[5px] bg-[#FAECEB] px-1.5 py-0.5 text-[10px] font-semibold text-failed">
+                            Panic
+                          </span>
+                        )}
+                      </div>
+                      <span className="shrink-0 tabular-nums text-mut">
+                        {new Date(ev.at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 truncate text-[11px] text-mut">{ev.summary}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </section>
 

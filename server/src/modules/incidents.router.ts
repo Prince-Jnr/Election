@@ -8,6 +8,7 @@ import { notFound } from "../lib/errors";
 import { writeAudit } from "../lib/audit";
 import { emitOutbox } from "../lib/outbox";
 import { hub } from "../realtime/hub";
+import { createIncident } from "../services/incidents.service";
 
 export const incidentsRouter = Router();
 
@@ -16,40 +17,16 @@ incidentsRouter.post(
   authenticate,
   asyncHandler(async (req, res) => {
     const input = incidentSchema.parse(req.body);
-    // idempotent
-    const [dup] = await db.select().from(incidents).where(eq(incidents.clientId, input.clientId)).limit(1);
-    if (dup) return ok(res, { duplicate: true, incident: dup });
-
-    const [row] = await db
-      .insert(incidents)
-      .values({
-        clientId: input.clientId,
-        electionId: input.electionId,
-        category: input.category,
-        severity: input.severity,
-        title: input.title,
-        description: input.description,
-        reportedByUserId: req.actor.id,
-        observerId: req.actor.observerId,
-        stateId: input.stateId ?? null,
-        lgaId: input.lgaId ?? null,
-        wardId: input.wardId ?? null,
-        pollingUnitId: input.pollingUnitId ?? null,
-        location: input.latitude != null && input.longitude != null ? { x: input.longitude, y: input.latitude } : null,
-        occurredAt: input.occurredAt ? new Date(input.occurredAt) : null,
-        // never auto-publish; allegations distinct from verified findings
-        isPublic: false,
-        claimStatus: "ALLEGATION",
-        source: input.source,
-      })
-      .returning();
-    if (!row) throw new Error("insert failed");
-
-    await db.insert(incidentVersions).values({ incidentId: row.id, version: 1, snapshot: row as unknown as object });
-    await db.insert(syncReceipts).values({ clientId: input.clientId, kind: "INCIDENT", userId: req.actor.id, accepted: true, duplicate: false, serverId: row.id, syncState: "RECEIVED_BY_SERVER" });
-    await writeAudit({ actor: req.actor, action: "incident.created", targetType: "incident", targetId: row.id, ip: req.ip });
-    await emitOutbox({ aggregateType: "incident", aggregateId: row.id, eventType: "incident.created", payload: { id: row.id } });
-    created(res, { duplicate: false, incident: row });
+    const outcome = await createIncident(req.actor, input);
+    if (!outcome.duplicate) {
+      await db
+        .insert(syncReceipts)
+        .values({ clientId: input.clientId, kind: "INCIDENT", userId: req.actor.id, accepted: true, duplicate: false, serverId: outcome.id, syncState: "RECEIVED_BY_SERVER" })
+        .onConflictDoNothing();
+    }
+    const [incident] = await db.select().from(incidents).where(eq(incidents.id, outcome.id)).limit(1);
+    if (outcome.duplicate) return ok(res, { duplicate: true, incident });
+    created(res, { duplicate: false, incident });
   }),
 );
 

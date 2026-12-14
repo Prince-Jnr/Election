@@ -27,3 +27,20 @@ export function normalizeNigerianPhone(input: string): string | null {
   if (/^\d{10}$/.test(digits)) return `+234${digits}`;
   return null;
 }
+
+/** General E.164 phone normalization (Nigeria local formats + international +E.164). */
+export function normalizePhoneE164(input: string): string | null {
+  const ng = normalizeNigerianPhone(input);
+  if (ng) return ng;
+  const cleaned = input.trim().replace(/[^\d+]/g, "");
+  if (/^\+[1-9]\d{6,14}$/.test(cleaned)) return cleaned;
+  return null;
+}
+
+/** Mask personal phone number to last 4 digits outside privileged admin views. */
+export function maskPhone(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length <= 4) return "****";
+  return `***${digits.slice(-4)}`;
+}

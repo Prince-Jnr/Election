@@ -41,6 +41,7 @@ evidenceRouter.post(
       .insert(evidenceAssets)
       .values({
         uploaderId: req.actor.id,
+        agentId: req.actor.agentId,
         type: meta.type,
         mimeType: meta.mimeType,
         fileName: meta.fileName,
@@ -48,6 +49,7 @@ evidenceRouter.post(
         storageKey: key,
         sha256,
         capturedAt: meta.capturedAt ? new Date(meta.capturedAt) : null,
+        exifCapturedAt: meta.exifCapturedAt ? new Date(meta.exifCapturedAt) : null,
         location: meta.latitude != null && meta.longitude != null ? { x: meta.longitude, y: meta.latitude } : null,
         scanStatus: buffer ? "CLEAN" : "PENDING",
       })
@@ -103,7 +105,13 @@ evidenceRouter.get(
   authenticate,
   requirePermission("evidence:read"),
   asyncHandler(async (req, res) => {
-    ok(res, await db.select().from(evidenceAssets).orderBy(evidenceAssets.createdAt).limit(200));
+    const canViewAll = req.actor.roles.some((r) =>
+      ["PLATFORM_OWNER", "TECHNICAL_ADMINISTRATOR", "NATIONAL_COORDINATOR", "STATE_COORDINATOR", "LGA_COORDINATOR", "VERIFICATION_OFFICER"].includes(r),
+    );
+    const rows = canViewAll
+      ? await db.select().from(evidenceAssets).orderBy(evidenceAssets.createdAt).limit(200)
+      : await db.select().from(evidenceAssets).where(eq(evidenceAssets.uploaderId, req.actor.id)).orderBy(evidenceAssets.createdAt).limit(200);
+    ok(res, rows);
   }),
 );
 

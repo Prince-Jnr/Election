@@ -3,6 +3,7 @@ import { resultSubmissionSchema } from "./results";
 import { observationSchema } from "./observations";
 import { incidentSchema } from "./incidents";
 import { checkInSchema } from "./observations";
+import { agentCheckInSchema, agentCheckpointSchema, agentMessageSchema } from "./agents";
 import { syncStateSchema } from "./enums";
 
 /** One item in a mobile offline sync batch. */
@@ -11,6 +12,9 @@ export const syncItemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("OBSERVATION"), payload: observationSchema }),
   z.object({ kind: z.literal("INCIDENT"), payload: incidentSchema }),
   z.object({ kind: z.literal("CHECK_IN"), payload: checkInSchema }),
+  z.object({ kind: z.literal("AGENT_CHECK_IN"), payload: agentCheckInSchema }),
+  z.object({ kind: z.literal("AGENT_CHECKPOINT"), payload: agentCheckpointSchema }),
+  z.object({ kind: z.literal("AGENT_MESSAGE"), payload: agentMessageSchema.extend({ clientId: z.string().uuid() }) }),
 ]);
 export type SyncItem = z.infer<typeof syncItemSchema>;
 

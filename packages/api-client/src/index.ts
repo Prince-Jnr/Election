@@ -88,7 +88,7 @@ export class ElectionWatchClient {
   }
 
   // ---- typed convenience wrappers ----
-  login(body: { email: string; password: string; mfaToken?: string; deviceName?: string; devicePlatform?: string }): Promise<AuthTokenPair> {
+  login(body: { email?: string; phone?: string; password: string; mfaToken?: string; deviceName?: string; devicePlatform?: string }): Promise<AuthTokenPair> {
     return this.post<AuthTokenPair>("/auth/login", body);
   }
   refresh(refreshToken: string): Promise<AuthTokenPair> {

@@ -8,18 +8,25 @@ export const roleNameSchema = z.enum([
   "LGA_COORDINATOR",
   "VERIFICATION_OFFICER",
   "OBSERVER",
+  "POLLING_UNIT_AGENT",
   "ANALYST",
   "READ_ONLY_INSTITUTIONAL_VIEWER",
 ]);
 export type RoleName = z.infer<typeof roleNameSchema>;
 
-export const loginSchema = z.object({
-  email: z.string().email().max(255),
-  password: z.string().min(8).max(200),
-  mfaToken: z.string().optional(),
-  deviceName: z.string().max(120).optional(),
-  devicePlatform: z.enum(["WEB", "ANDROID", "IOS", "UNKNOWN"]).optional(),
-});
+export const loginSchema = z
+  .object({
+    email: z.string().email().max(255).optional(),
+    phone: z.string().min(6).max(32).optional(),
+    password: z.string().min(8).max(200),
+    mfaToken: z.string().optional(),
+    deviceName: z.string().max(120).optional(),
+    devicePlatform: z.enum(["WEB", "ANDROID", "IOS", "UNKNOWN"]).optional(),
+  })
+  .refine((v) => Boolean(v.email || v.phone), {
+    message: "Email or phone is required",
+    path: ["email"],
+  });
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export const sessionUserSchema = z.object({
@@ -29,6 +36,7 @@ export const sessionUserSchema = z.object({
   roles: z.array(roleNameSchema),
   permissions: z.array(z.string()),
   observerId: z.string().uuid().nullable(),
+  agentId: z.string().uuid().nullable(),
   geographicScopes: z.array(
     z.object({
       level: z.string(),

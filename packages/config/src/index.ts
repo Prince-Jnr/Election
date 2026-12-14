@@ -51,6 +51,14 @@ export interface ServerEnv {
   publicBaseUrl: string;
   realtimeEnabled: boolean;
   logLevel: string;
+  smsProvider: "africas_talking" | "noop";
+  smsWebhookSecret?: string;
+  smsRateLimitMax: number;
+  smsRateLimitWindowMs: number;
+  atApiKey?: string;
+  atUsername?: string;
+  atSenderId?: string;
+  atApiBaseUrl?: string;
 }
 
 const INSECURE_DEFAULTS = new Set([
@@ -63,6 +71,10 @@ const INSECURE_DEFAULTS = new Set([
 export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
   if (env === process.env) loadNearestDotEnv();
   const nodeEnv = env.NODE_ENV ?? "development";
+  const smsProvider = env.SMS_PROVIDER ?? "africas_talking";
+  if (smsProvider !== "africas_talking" && smsProvider !== "noop") {
+    throw new Error(`Unsupported SMS_PROVIDER '${smsProvider}'. Supported values: africas_talking, noop`);
+  }
   const isProd = nodeEnv === "production";
   const jwtSecret = env.JWT_SECRET ?? (isProd ? "" : "dev-only-insecure-secret-change-me");
   if (isProd && (INSECURE_DEFAULTS.has(jwtSecret) || jwtSecret.length < 16)) {
@@ -91,5 +103,13 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     })(),
     realtimeEnabled: env.REALTIME_ENABLED !== "false",
     logLevel: env.LOG_LEVEL ?? "info",
+    smsProvider,
+    smsWebhookSecret: env.SMS_WEBHOOK_SECRET || undefined,
+    smsRateLimitMax: Number(env.SMS_RATE_LIMIT_MAX ?? 10),
+    smsRateLimitWindowMs: Number(env.SMS_RATE_LIMIT_WINDOW_MS ?? 60_000),
+    atApiKey: env.AFRICAS_TALKING_API_KEY || undefined,
+    atUsername: env.AFRICAS_TALKING_USERNAME || undefined,
+    atSenderId: env.AFRICAS_TALKING_SENDER_ID || undefined,
+    atApiBaseUrl: env.AFRICAS_TALKING_BASE_URL || undefined,
   };
 }

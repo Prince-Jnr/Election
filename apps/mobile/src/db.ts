@@ -6,7 +6,14 @@ import * as SQLite from "expo-sqlite";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export type SubmissionKind = "RESULT" | "OBSERVATION" | "INCIDENT" | "CHECK_IN";
+export type SubmissionKind =
+  | "RESULT"
+  | "OBSERVATION"
+  | "INCIDENT"
+  | "CHECK_IN"
+  | "AGENT_CHECK_IN"
+  | "AGENT_CHECKPOINT"
+  | "AGENT_MESSAGE";
 export type LocalSyncState = "SAVED_LOCALLY" | "WAITING_TO_SYNCHRONIZE" | "SYNCHRONIZING" | "RECEIVED_BY_SERVER" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "FAILED";
 
 export interface QueueItem {
@@ -76,6 +83,16 @@ export async function enqueue(item: { clientId: string; kind: SubmissionKind; pa
     `INSERT INTO submission_queue (clientId,kind,payload,syncState,retryCount,createdAt,updatedAt) VALUES (?,?,?,?,0,?,?)
      ON CONFLICT(clientId) DO UPDATE SET payload=excluded.payload, syncState=excluded.syncState, updatedAt=excluded.updatedAt`,
     item.clientId, item.kind, JSON.stringify(item.payload), item.syncState ?? "SAVED_LOCALLY", now, now,
+  );
+}
+
+export async function updateQueuePayload(clientId: string, payload: unknown): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE submission_queue SET payload=?, updatedAt=? WHERE clientId=?`,
+    JSON.stringify(payload),
+    Date.now(),
+    clientId,
   );
 }
 

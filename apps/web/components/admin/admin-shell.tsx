@@ -15,6 +15,8 @@ import {
   TriangleAlert,
   LogOut,
   Menu,
+  MessageSquareCode,
+  Radio,
   Users,
   X,
 } from "lucide-react";
@@ -26,6 +28,8 @@ const navItems = [
   { href: "/admin/results", label: "Results", icon: BarChart3 },
   { href: "/admin/verification", label: "Verification", icon: CheckCircle2 },
   { href: "/admin/incidents", label: "Incidents", icon: TriangleAlert },
+  { href: "/admin/agents", label: "PU Agents", icon: Radio },
+  { href: "/admin/sms-simulator", label: "SMS Simulator", icon: MessageSquareCode },
   { href: "/admin/observers", label: "Observers", icon: Users },
   { href: "/admin/assignments", label: "Assignments", icon: ClipboardList },
   { href: "/admin/evidence", label: "Evidence", icon: Images },

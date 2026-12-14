@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { verificationDecisionSchema, type ResultStatus } from "@ewn/contracts";
 import { canTransition } from "@ewn/domain";
 import { db } from "../db";
-import { resultSubmissions, resultSubmissionVersions, verificationDecisions, verificationHistory, verificationReviews, resultPublications, resultCorrections, outboxEvents } from "../db/schema";
+import { pollingUnits, resultSubmissions, resultSubmissionVersions, verificationDecisions, verificationHistory, verificationReviews, resultPublications, resultCorrections, outboxEvents } from "../db/schema";
 import { asyncHandler, authenticate, created, ok, requirePermission } from "../lib/http";
 import { notFound, badRequest } from "../lib/errors";
 import { writeAudit } from "../lib/audit";
@@ -103,8 +103,25 @@ verificationRouter.get(
   authenticate,
   requirePermission("verification:read"),
   asyncHandler(async (req, res) => {
-    const rows = await db.select().from(resultSubmissions).where(eq(resultSubmissions.status, (req.query.status as ResultStatus) ?? "UNDER_REVIEW")).limit(200);
-    ok(res, rows);
+    const status = (req.query.status as ResultStatus) ?? "UNDER_REVIEW";
+    const rows = await db
+      .select({
+        submission: resultSubmissions,
+        puName: pollingUnits.name,
+        puCode: pollingUnits.code,
+      })
+      .from(resultSubmissions)
+      .leftJoin(pollingUnits, eq(pollingUnits.id, resultSubmissions.pollingUnitId))
+      .where(eq(resultSubmissions.status, status))
+      .orderBy(desc(resultSubmissions.createdAt))
+      .limit(200);
+    ok(
+      res,
+      rows.map((r) => ({
+        ...r.submission,
+        pollingUnit: r.puName ? { name: r.puName, code: r.puCode ?? "" } : undefined,
+      })),
+    );
   }),
 );
 

@@ -26,6 +26,9 @@ export const point = customType<{ data: { x: number; y: number }; driverData: st
   dataType() {
     return "geometry(Point,4326)";
   },
+  toDriver(value) {
+    return `SRID=4326;POINT(${Number(value.x)} ${Number(value.y)})`;
+  },
 });
 /** PostGIS generic geometry. */
 export const geometry = customType<{ data: string; driverData: string }>({
@@ -58,6 +61,25 @@ export const verificationDecisionEnum = pgEnum("verification_decision", ["APPROV
 export const evidenceTypeEnum = pgEnum("evidence_type", ["IMAGE", "VIDEO", "DOCUMENT", "RESULT_SHEET", "AUDIO", "OTHER"]);
 export const notificationTypeEnum = pgEnum("notification_type", ["ASSIGNMENT_UPDATE", "SUBMISSION_UPDATE", "REVIEW_DECISION", "INCIDENT_ESCALATION", "OPERATIONAL_ANNOUNCEMENT", "SYNC_UPDATE", "SECURITY_ALERT"]);
 export const geoLevelEnum = pgEnum("geo_level", ["COUNTRY", "STATE", "LGA", "WARD", "POLLING_UNIT", "CONSTITUENCY"]);
+export const agentStatusEnum = pgEnum("agent_status", ["INVITED", "ACTIVE", "DISABLED"]);
+export const agentCheckpointTypeEnum = pgEnum("agent_checkpoint_type", [
+  "ARRIVAL",
+  "MATERIALS_ARRIVED",
+  "ACCREDITATION_STARTED",
+  "VOTING_STARTED",
+  "VOTING_CLOSED",
+  "COUNTING_STARTED",
+  "COUNTING_ENDED",
+]);
+export const agentMessageDirectionEnum = pgEnum("agent_message_direction", ["INBOUND", "OUTBOUND"]);
+export const agentChannelEnum = pgEnum("agent_channel", ["WEB", "MOBILE", "OFFLINE_SYNC", "SMS"]);
+export const submissionAnomalyTypeEnum = pgEnum("submission_anomaly_type", [
+  "GPS_FAR_FROM_PU",
+  "DUPLICATE_PU_RESULT",
+  "CONFLICTING_PU_RESULT",
+  "PHOTO_TIMESTAMP_MISMATCH",
+  "PANIC_ALERT",
+]);
 
 // ================= IDENTITY =================
 export const users = pgTable("users", {
@@ -429,6 +451,148 @@ export const observerAssignmentHistory = pgTable("observer_assignment_history", 
   createdAt: createdAt(),
 });
 
+// ================= POLLING UNIT AGENTS (separate from observers) =================
+export const pollingUnitAgents = pgTable("polling_unit_agents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  agentCode: varchar("agent_code", { length: 32 }).notNull(),
+  fullName: varchar("full_name", { length: 200 }).notNull(),
+  phoneE164: varchar("phone_e164", { length: 32 }).notNull(),
+  phoneLast4: varchar("phone_last4", { length: 4 }).notNull(),
+  status: agentStatusEnum("status").notNull().default("INVITED"),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  invitedAt: ts("invited_at").notNull().default(sql`now()`),
+  activatedAt: ts("activated_at"),
+  disabledAt: ts("disabled_at"),
+  lastCheckinAt: ts("last_checkin_at"),
+  lastSeenAt: ts("last_seen_at"),
+  notes: text("notes"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: ts("deleted_at"),
+}, (t) => ({
+  userIdx: uniqueIndex("pu_agents_user_unique").on(t.userId),
+  codeIdx: uniqueIndex("pu_agents_code_unique").on(t.agentCode),
+  phoneIdx: uniqueIndex("pu_agents_phone_unique").on(t.phoneE164),
+  statusIdx: index("pu_agents_status_idx").on(t.status),
+}));
+
+export const agentPuAssignments = pgTable("agent_pu_assignments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  agentId: uuid("agent_id").notNull().references(() => pollingUnitAgents.id, { onDelete: "cascade" }),
+  electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+  pollingUnitId: uuid("polling_unit_id").notNull().references(() => pollingUnits.id, { onDelete: "cascade" }),
+  contestId: uuid("contest_id").references(() => contests.id, { onDelete: "set null" }),
+  status: varchar("status", { length: 24 }).notNull().default("ACTIVE"), // ACTIVE | REVOKED
+  assignedByUserId: uuid("assigned_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => ({
+  agentElectionIdx: uniqueIndex("agent_pu_assignments_agent_election_unique").on(t.agentId, t.electionId),
+  electionPuIdx: index("agent_pu_assignments_election_pu_idx").on(t.electionId, t.pollingUnitId),
+}));
+
+export const agentCheckins = pgTable("agent_checkins", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clientId: uuid("client_id").notNull(),
+  agentId: uuid("agent_id").notNull().references(() => pollingUnitAgents.id, { onDelete: "cascade" }),
+  electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+  pollingUnitId: uuid("polling_unit_id").notNull().references(() => pollingUnits.id, { onDelete: "cascade" }),
+  assignmentId: uuid("assignment_id").references(() => agentPuAssignments.id, { onDelete: "set null" }),
+  type: varchar("type", { length: 16 }).notNull(), // CHECK_IN | CHECK_OUT
+  location: point("location"),
+  gpsAccuracyMeters: doublePrecision("gps_accuracy_meters"),
+  distanceFromPuMeters: doublePrecision("distance_from_pu_meters"),
+  isSuspiciousGps: boolean("is_suspicious_gps").notNull().default(false),
+  channel: agentChannelEnum("channel").notNull().default("WEB"),
+  occurredAt: ts("occurred_at").notNull().default(sql`now()`),
+  createdAt: createdAt(),
+}, (t) => ({
+  clientUniq: uniqueIndex("agent_checkins_client_unique").on(t.clientId),
+  agentIdx: index("agent_checkins_agent_idx").on(t.agentId, t.occurredAt),
+  puIdx: index("agent_checkins_pu_idx").on(t.electionId, t.pollingUnitId),
+}));
+
+export const agentCheckpoints = pgTable("agent_checkpoints", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clientId: uuid("client_id").notNull(),
+  agentId: uuid("agent_id").notNull().references(() => pollingUnitAgents.id, { onDelete: "cascade" }),
+  electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+  pollingUnitId: uuid("polling_unit_id").notNull().references(() => pollingUnits.id, { onDelete: "cascade" }),
+  checkpointType: agentCheckpointTypeEnum("checkpoint_type").notNull(),
+  notes: text("notes"),
+  location: point("location"),
+  distanceFromPuMeters: doublePrecision("distance_from_pu_meters"),
+  isSuspiciousGps: boolean("is_suspicious_gps").notNull().default(false),
+  channel: agentChannelEnum("channel").notNull().default("WEB"),
+  occurredAt: ts("occurred_at").notNull().default(sql`now()`),
+  createdAt: createdAt(),
+}, (t) => ({
+  clientUniq: uniqueIndex("agent_checkpoints_client_unique").on(t.clientId),
+  puCheckpointIdx: index("agent_checkpoints_pu_idx").on(t.electionId, t.pollingUnitId, t.checkpointType, t.occurredAt),
+}));
+
+export const agentMessages = pgTable("agent_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clientId: uuid("client_id"),
+  agentId: uuid("agent_id").notNull().references(() => pollingUnitAgents.id, { onDelete: "cascade" }),
+  electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+  pollingUnitId: uuid("polling_unit_id").references(() => pollingUnits.id, { onDelete: "set null" }),
+  direction: agentMessageDirectionEnum("direction").notNull(),
+  channel: agentChannelEnum("channel").notNull().default("WEB"),
+  senderUserId: uuid("sender_user_id").references(() => users.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  quickStatus: varchar("quick_status", { length: 64 }),
+  isUrgent: boolean("is_urgent").notNull().default(false),
+  isPanic: boolean("is_panic").notNull().default(false),
+  acknowledgedByUserId: uuid("acknowledged_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  acknowledgedAt: ts("acknowledged_at"),
+  providerMessageId: text("provider_message_id"),
+  deliveryStatus: varchar("delivery_status", { length: 24 }).notNull().default("RECEIVED"),
+  createdAt: createdAt(),
+}, (t) => ({
+  clientUniq: uniqueIndex("agent_messages_client_unique").on(t.clientId),
+  agentIdx: index("agent_messages_agent_idx").on(t.agentId, t.createdAt),
+  panicIdx: index("agent_messages_panic_idx").on(t.electionId, t.isPanic, t.acknowledgedAt),
+}));
+
+export const smsInboundLogs = pgTable("sms_inbound_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  provider: varchar("provider", { length: 32 }).notNull(),
+  providerMessageId: text("provider_message_id"),
+  senderPhoneE164: varchar("sender_phone_e164", { length: 32 }).notNull(),
+  rawText: text("raw_text").notNull(),
+  parsedCommand: varchar("parsed_command", { length: 32 }),
+  parsedPayload: jsonb("parsed_payload"),
+  matchedAgentId: uuid("matched_agent_id").references(() => pollingUnitAgents.id, { onDelete: "set null" }),
+  status: varchar("status", { length: 32 }).notNull(),
+  errorReason: text("error_reason"),
+  replyText: text("reply_text"),
+  isSimulated: boolean("is_simulated").notNull().default(false),
+  createdAt: createdAt(),
+}, (t) => ({
+  senderIdx: index("sms_inbound_sender_idx").on(t.senderPhoneE164, t.createdAt),
+}));
+
+export const submissionAnomalyFlags = pgTable("submission_anomaly_flags", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  targetType: varchar("target_type", { length: 32 }).notNull(), // RESULT | CHECKIN | CHECKPOINT | INCIDENT | EVIDENCE
+  targetId: uuid("target_id").notNull(),
+  electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+  pollingUnitId: uuid("polling_unit_id").references(() => pollingUnits.id, { onDelete: "set null" }),
+  agentId: uuid("agent_id").references(() => pollingUnitAgents.id, { onDelete: "set null" }),
+  flagType: submissionAnomalyTypeEnum("flag_type").notNull(),
+  severity: varchar("severity", { length: 16 }).notNull().default("WARNING"),
+  details: jsonb("details").notNull().default({}),
+  resolvedAt: ts("resolved_at"),
+  resolvedByUserId: uuid("resolved_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => ({
+  targetIdx: index("submission_anomaly_target_idx").on(t.targetType, t.targetId),
+  electionIdx: index("submission_anomaly_election_idx").on(t.electionId, t.pollingUnitId),
+}));
+
 // ================= OBSERVATIONS =================
 export const observationTemplates = pgTable("observation_templates", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -452,6 +616,7 @@ export const observations = pgTable("observations", {
   id: uuid("id").primaryKey().defaultRandom(),
   clientId: uuid("client_id").notNull(),
   observerId: uuid("observer_id").references(() => observerProfiles.id),
+  agentId: uuid("agent_id").references(() => pollingUnitAgents.id),
   submittedByUserId: uuid("submitted_by_user_id").references(() => users.id),
   electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
   assignmentId: uuid("assignment_id").references(() => observerAssignments.id),
@@ -493,6 +658,7 @@ export const resultSubmissions = pgTable("result_submissions", {
   lgaId: uuid("lga_id"),
   wardId: uuid("ward_id"),
   observerId: uuid("observer_id").references(() => observerProfiles.id),
+  agentId: uuid("agent_id").references(() => pollingUnitAgents.id),
   submittedByUserId: uuid("submitted_by_user_id").references(() => users.id),
   status: resultStatusEnum("status").notNull().default("RECEIVED"),
   syncState: syncStateEnum("sync_state").notNull().default("RECEIVED_BY_SERVER"),
@@ -506,6 +672,9 @@ export const resultSubmissions = pgTable("result_submissions", {
   observerNotes: text("observer_notes"),
   arithmeticOk: boolean("arithmetic_ok").notNull().default(true),
   validationIssues: jsonb("validation_issues").notNull().default([]),
+  submissionLocation: point("submission_location"),
+  suspiciousFlags: jsonb("suspicious_flags").notNull().default([]),
+  isFlaggedSuspicious: boolean("is_flagged_suspicious").notNull().default(false),
   source: varchar("source", { length: 16 }).notNull().default("WEB"),
   isOfficialDeclaration: boolean("is_official_declaration").notNull().default(false), // monitored vs official
   submittedAt: ts("submitted_at").notNull().default(sql`now()`),
@@ -663,6 +832,7 @@ export const incidents = pgTable("incidents", {
   description: text("description").notNull(),
   reportedByUserId: uuid("reported_by_user_id").references(() => users.id),
   observerId: uuid("observer_id").references(() => observerProfiles.id),
+  agentId: uuid("agent_id").references(() => pollingUnitAgents.id),
   stateId: uuid("state_id").references(() => states.id),
   lgaId: uuid("lga_id").references(() => lgas.id),
   wardId: uuid("ward_id").references(() => wards.id),
@@ -670,6 +840,8 @@ export const incidents = pgTable("incidents", {
   location: point("location"),
   occurredAt: ts("occurred_at"),
   assignedToUserId: uuid("assigned_to_user_id").references(() => users.id),
+  isUrgent: boolean("is_urgent").notNull().default(false),
+  isPanic: boolean("is_panic").notNull().default(false),
   isPublic: boolean("is_public").notNull().default(false), // publication decision separate
   publicTitle: varchar("public_title", { length: 300 }),
   publicDescription: text("public_description"),
@@ -717,6 +889,7 @@ export const incidentPublications = pgTable("incident_publications", {
 export const evidenceAssets = pgTable("evidence_assets", {
   id: uuid("id").primaryKey().defaultRandom(),
   uploaderId: uuid("uploader_id").references(() => users.id),
+  agentId: uuid("agent_id").references(() => pollingUnitAgents.id),
   type: evidenceTypeEnum("type").notNull().default("IMAGE"),
   mimeType: varchar("mime_type", { length: 120 }).notNull(),
   fileName: varchar("file_name", { length: 255 }).notNull(),
@@ -724,6 +897,7 @@ export const evidenceAssets = pgTable("evidence_assets", {
   storageKey: text("storage_key").notNull(), // private object storage key
   sha256: varchar("sha256", { length: 64 }),
   capturedAt: ts("captured_at"),
+  exifCapturedAt: ts("exif_captured_at"),
   location: point("location"),
   isRedacted: boolean("is_redacted").notNull().default(false),
   redactionNotes: text("redaction_notes"),
