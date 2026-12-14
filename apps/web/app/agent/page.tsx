@@ -267,7 +267,7 @@ export default function AgentPortal() {
   }, [refreshMessages, refreshQueue]);
 
   useEffect(() => {
-    void Promise.all([loadProfile(), refreshQueue(), refreshMessages()]);
+    void Promise.resolve().then(() => Promise.all([loadProfile(), refreshQueue(), refreshMessages()]));
     const handleOnline = () => {
       setOnline(true);
       void syncPending();
@@ -275,7 +275,7 @@ export default function AgentPortal() {
     const handleOffline = () => setOnline(false);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-    if (navigator.onLine) void syncPending();
+    if (navigator.onLine) void Promise.resolve().then(syncPending);
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
