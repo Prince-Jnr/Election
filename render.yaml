@@ -43,6 +43,8 @@ services:
         value: production
       - key: NEXT_PUBLIC_API_BASE_URL
         value: same-origin
+      - key: NEXT_PUBLIC_ADMIN_DEMO_MODE
+        value: "false"
       - key: API_INTERNAL_URL
         fromService:
           type: web

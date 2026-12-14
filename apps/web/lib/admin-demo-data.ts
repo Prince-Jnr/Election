@@ -265,7 +265,7 @@ const demoData: Record<string, unknown> = {
 };
 
 export function isAdminDemoModeEnabled(): boolean {
-  return true;
+  return process.env.NEXT_PUBLIC_ADMIN_DEMO_MODE === "true";
 }
 
 export function withAdminDemoData<T>(path: string, data: T): T {

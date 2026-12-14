@@ -12,6 +12,7 @@ See `.env.example`. Nothing sensitive committed.
 
 ## Web
 - `NEXT_PUBLIC_API_BASE_URL`
+- `NEXT_PUBLIC_ADMIN_DEMO_MODE` (optional; defaults to `false`; set to `true` to use static admin demo fixtures and disable changes)
 
 ## Mobile
 - `EXPO_PUBLIC_API_BASE_URL`, `extra.apiBaseUrl`, `extra.eas.projectId`, push keys (`GOOGLE_SERVICES_JSON`, `GOOGLE_SERVICE_INFO_PLIST`)
