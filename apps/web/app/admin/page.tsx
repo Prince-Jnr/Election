@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { adminFetch } from "@/lib/admin-api";
 import { useControlRoom } from "@/lib/use-control-room";
-import { PartyTallyChart } from "@/components/admin/party-tally-chart";
+import { PartyTallyChart, type PartyTallyDisplayMode } from "@/components/admin/party-tally-chart";
+import { createElectionSimulation, SIMULATION_RESULT_COUNT } from "@/lib/election-simulation";
 
 const NigeriaMap = dynamic(
   () => import("@/components/map/nigeria-map").then((m) => m.NigeriaMap),
@@ -101,7 +102,7 @@ function LineChart({ current, previous }: { current?: number[]; previous?: numbe
   const left = 34;
   const bottom = 22;
   const top = 8;
-  const max = 300;
+  const max = Math.max(300, Math.ceil(Math.max(0, ...currentValues, ...previousValues) / 100) * 100);
   const x = (i: number) => left + i * (w - left - 6) / (currentValues.length - 1);
   const y = (value: number) => top + (h - top - bottom) * (1 - value / max);
   const smoothPath = (values: number[]) => {
@@ -120,12 +121,15 @@ function LineChart({ current, previous }: { current?: number[]; previous?: numbe
 
   return (
     <svg viewBox="0 0 520 190" className="block w-full overflow-visible" role="img" aria-label="Results received per hour">
-      {[0, 75, 150, 225, 300].map((value) => (
-        <g key={value}>
-          <line x1={left} x2={w - 6} y1={y(value)} y2={y(value)} stroke="#EFEFEF" />
-          <text x="0" y={y(value) + 3} fill="#8C8C92" fontSize="9">{value}</text>
-        </g>
-      ))}
+      {[0, 1, 2, 3, 4].map((step) => {
+        const value = (max / 4) * step;
+        return (
+          <g key={value}>
+            <line x1={left} x2={w - 6} y1={y(value)} y2={y(value)} stroke="#EFEFEF" />
+            <text x="0" y={y(value) + 3} fill="#8C8C92" fontSize="9">{value}</text>
+          </g>
+        );
+      })}
       {[0, 3, 6, 9, 12, 15].map((i) => (
         <text key={i} x={x(i)} y={h - 6} fill="#8C8C92" fontSize="9" textAnchor="middle">{`${7 + i}:00`}</text>
       ))}
@@ -142,18 +146,21 @@ function BarChart({ values }: { values?: number[] }) {
   const left = 30;
   const bottom = 22;
   const top = 8;
-  const max = 180;
+  const max = Math.max(200, Math.ceil(Math.max(0, ...chartValues) / 40) * 40);
   const width = (w - left) / chartValues.length;
   const y = (value: number) => top + (h - top - bottom) * (1 - value / max);
 
   return (
     <svg viewBox="0 0 400 190" className="block w-full" role="img" aria-label="Verified results per day">
-      {[0, 45, 90, 135, 180].map((value) => (
-        <g key={value}>
-          <line x1={left} x2={w} y1={y(value)} y2={y(value)} stroke="#EFEFEF" />
-          <text x="0" y={y(value) + 3} fill="#8C8C92" fontSize="9">{value}</text>
-        </g>
-      ))}
+      {[0, 1, 2, 3, 4].map((step) => {
+        const value = (max / 4) * step;
+        return (
+          <g key={value}>
+            <line x1={left} x2={w} y1={y(value)} y2={y(value)} stroke="#EFEFEF" />
+            <text x="0" y={y(value) + 3} fill="#8C8C92" fontSize="9">{value}</text>
+          </g>
+        );
+      })}
       {chartValues.map((value, i) => {
         const x = left + i * width + width * 0.18;
         const barHeight = h - bottom - y(value);
@@ -171,36 +178,133 @@ function BarChart({ values }: { values?: number[] }) {
 export default function CommandCenter() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [scope, setScope] = useState<Scope>("National");
-  const [mode, setMode] = useState<"numbers" | "percent">("numbers");
+  const [metricMode, setMetricMode] = useState<"numbers" | "percent">("numbers");
+  const [displayMode, setDisplayMode] = useState<PartyTallyDisplayMode>("live");
+  const [electionSelection, setElectionSelection] = useState<{ electionId: string | null; contestId: string | null }>({
+    electionId: null,
+    contestId: null,
+  });
+  const [simulationProgress, setSimulationProgress] = useState({
+    reportedCount: 0,
+    previousReportedCount: 0,
+    startedAt: Date.now(),
+  });
   const [period, setPeriod] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const { overview: agentOverview, transport } = useControlRoom();
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
+  const { overview: agentOverview, transport } = useControlRoom(electionSelection.electionId ?? undefined);
 
-  useEffect(() => {
-    let active = true;
-    adminFetch<Dashboard>("/analytics/dashboard").then((data) => {
-      if (!active) return;
-      setDashboard(data);
-      setLoading(false);
-    });
-    return () => { active = false; };
+  const onElectionSelectionChange = useCallback((selection: { electionId: string | null; contestId: string | null }) => {
+    setElectionSelection(selection);
   }, []);
 
-  const reported = dashboard?.reportingPollingUnits ?? 0;
-  const verified = dashboard?.validatedSubmissions ?? 0;
-  const underReview = dashboard?.pendingSubmissions ?? 0;
-  const flagged = dashboard?.flaggedSubmissions ?? 0;
-  const failed = dashboard?.failedSubmissions ?? 0;
+  const onDisplayModeChange = useCallback((nextMode: PartyTallyDisplayMode) => {
+    if (nextMode === "simulation") {
+      setSimulationProgress({
+        reportedCount: 0,
+        previousReportedCount: 0,
+        startedAt: Date.now(),
+      });
+    }
+    setDisplayMode(nextMode);
+  }, []);
+
+  useEffect(() => {
+    if (displayMode !== "simulation") return;
+    const timerId = setInterval(() => {
+      setSimulationProgress((current) => {
+        if (current.reportedCount >= SIMULATION_RESULT_COUNT) {
+          clearInterval(timerId);
+          return current;
+        }
+        const reportedCount = Math.min(SIMULATION_RESULT_COUNT, current.reportedCount + 2);
+        if (reportedCount === current.reportedCount) return current;
+        return {
+          ...current,
+          previousReportedCount: current.reportedCount,
+          reportedCount,
+        };
+      });
+    }, 1_600);
+    return () => clearInterval(timerId);
+  }, [displayMode]);
+
+  const simulation = useMemo(
+    () => createElectionSimulation(
+      simulationProgress.reportedCount,
+      simulationProgress.previousReportedCount,
+      simulationProgress.startedAt,
+    ),
+    [simulationProgress],
+  );
+
+  useEffect(() => {
+    const { electionId, contestId } = electionSelection;
+    if (displayMode !== "live" || !electionId || !contestId) {
+      setDashboard(null);
+      setDashboardError(null);
+      setDashboardLoading(false);
+      return;
+    }
+
+    let active = true;
+    let firstLoad = true;
+    let requestPending = false;
+    setDashboard(null);
+    setDashboardError(null);
+    setDashboardLoading(true);
+    const loadDashboard = async () => {
+      if (requestPending) return;
+      requestPending = true;
+      const query = `?electionId=${encodeURIComponent(electionId)}&contestId=${encodeURIComponent(contestId)}`;
+      const data = await adminFetch<Dashboard>(`/analytics/dashboard${query}`);
+      requestPending = false;
+      if (!active) return;
+      if (data === null) {
+        setDashboardError("Could not load election figures. Retrying automatically.");
+      } else {
+        setDashboard(data);
+        setDashboardError(null);
+      }
+      if (firstLoad) {
+        setDashboardLoading(false);
+        firstLoad = false;
+      }
+    };
+    void loadDashboard();
+    const pollId = setInterval(() => { void loadDashboard(); }, 12_000);
+    return () => {
+      active = false;
+      clearInterval(pollId);
+    };
+  }, [displayMode, electionSelection]);
+
+  const activeDashboard = displayMode === "simulation" ? simulation : dashboard;
+  const reported = activeDashboard?.reportingPollingUnits ?? 0;
+  const verified = activeDashboard?.validatedSubmissions ?? 0;
+  const underReview = activeDashboard?.pendingSubmissions ?? 0;
+  const flagged = activeDashboard?.flaggedSubmissions ?? 0;
+  const failed = activeDashboard?.failedSubmissions ?? 0;
   const values = [verified, underReview, flagged, failed];
-  const totalUnits = dashboard?.totalPollingUnits ?? 0;
-  const recentResults = dashboard?.recentResults ?? [];
+  const totalUnits = activeDashboard?.totalPollingUnits ?? 0;
+  const recentResults = activeDashboard?.recentResults ?? [];
+  const activeAgentKpis = displayMode === "simulation"
+    ? simulation.agentKpis
+    : electionSelection.electionId
+      ? agentOverview?.kpis
+      : undefined;
+  const activeLiveFeed = displayMode === "simulation"
+    ? simulation.liveFeed
+    : electionSelection.electionId
+      ? agentOverview?.liveFeed ?? []
+      : [];
   const kpis = [
     ["Units reported", reported],
     ["Verified", verified],
     ["Under review", underReview],
     ["Flagged", flagged],
     ["Validation failed", failed],
-    ["Open incidents", dashboard?.openIncidents ?? 0],
+    ["Open incidents", activeDashboard?.openIncidents ?? 0],
   ] as const;
 
   const periodLabel = ["Day −1", "Election day", "Day +1", "Day +2"][period];
@@ -223,8 +327,8 @@ export default function CommandCenter() {
           {(["numbers", "percent"] as const).map((item) => (
             <button
               key={item}
-              onClick={() => setMode(item)}
-              className={`rounded-[7px] px-3 py-[5px] text-[12px] ${mode === item ? "bg-bg font-medium text-ink" : "text-mut"}`}
+              onClick={() => setMetricMode(item)}
+              className={`rounded-[7px] px-3 py-[5px] text-[12px] ${metricMode === item ? "bg-bg font-medium text-ink" : "text-mut"}`}
             >
               {item === "numbers" ? "In numbers" : "In percent"}
             </button>
@@ -242,7 +346,7 @@ export default function CommandCenter() {
           <div key={label} className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
             <div className="truncate text-[11px] text-mut">{label}</div>
             <div className="mt-0.5 text-[22px] font-medium leading-tight tracking-tight text-ink">
-              {mode === "percent"
+              {metricMode === "percent"
                 ? `${totalUnits > 0 ? Math.round((Number(value) / totalUnits) * 1000) / 10 : 0}%`
                 : Number(value).toLocaleString()}
             </div>
@@ -251,7 +355,18 @@ export default function CommandCenter() {
         <button className="kpi-add grid min-h-[68px] place-items-center rounded-[12px] bg-card text-[20px] text-mut" aria-label="Add KPI"><Plus size={16} /></button>
       </section>
 
-      <PartyTallyChart />
+      <PartyTallyChart
+        mode={displayMode}
+        onModeChange={onDisplayModeChange}
+        onSelectionChange={onElectionSelectionChange}
+        simulationTallies={simulation.partyTallies}
+        simulationReportingUnits={simulation.reportingPollingUnits}
+        simulationTotalUnits={simulation.totalPollingUnits}
+      />
+
+      {dashboardError && displayMode === "live" ? (
+        <p className="mb-3 rounded-[8px] bg-[#f8e9e8] px-3 py-2 text-[11px] text-failed" role="alert">{dashboardError}</p>
+      ) : null}
 
       <section className="mb-3.5 grid grid-cols-1 gap-2.5 xl:grid-cols-[1fr_1.35fr_1.1fr]">
         <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
@@ -271,7 +386,7 @@ export default function CommandCenter() {
               {["Day −1", "Election day", "Day +1"].map((item, i) => <button key={item} onClick={() => setPeriod(i)} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${i === period ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
             </div>
           </div>
-          <LineChart current={dashboard?.hourlyResults} previous={dashboard?.previousHourlyResults} />
+          <LineChart current={activeDashboard?.hourlyResults} previous={activeDashboard?.previousHourlyResults} />
         </div>
 
         <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
@@ -281,7 +396,7 @@ export default function CommandCenter() {
               {["7 days", "14 days"].map((item) => <button key={item} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${item === "7 days" ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
             </div>
           </div>
-          <BarChart values={dashboard?.verifiedPerDay} />
+          <BarChart values={activeDashboard?.verifiedPerDay} />
         </div>
       </section>
 
@@ -302,7 +417,7 @@ export default function CommandCenter() {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
+              {dashboardLoading && displayMode === "live" ? (
                 <tr className="border-t border-line"><td colSpan={9} className="px-2 py-6 text-center text-mut">Loading submissions…</td></tr>
               ) : recentResults.length ? recentResults.map((result) => (
                 <tr key={result.id} className="border-t border-line text-ink">
@@ -329,11 +444,7 @@ export default function CommandCenter() {
           <div className="flex items-center gap-2">
             <h2 className="text-[12px] font-semibold text-ink">Polling unit agents & live control room</h2>
             <span className="inline-flex items-center gap-1 rounded-[7px] bg-card px-2 py-0.5 text-[11px] text-mut border border-line">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${transport === "realtime" ? "bg-brand" : "bg-review"}`}
-                aria-hidden="true"
-              />
-              {transport === "realtime" ? "Realtime" : "Polling 12s"}
+              {displayMode === "simulation" ? "Simulation data" : transport === "realtime" ? "Realtime" : "Polling 12s"}
             </span>
           </div>
           <Link
@@ -346,10 +457,10 @@ export default function CommandCenter() {
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {[
-            ["PUs with an agent", agentOverview?.kpis.pusWithAgent ?? 0],
-            ["Checked in", agentOverview?.kpis.checkedIn ?? 0],
-            ["Results received", agentOverview?.kpis.resultsReceived ?? 0],
-            ["Open incidents", agentOverview?.kpis.openIncidents ?? 0],
+            ["PUs with an agent", activeAgentKpis?.pusWithAgent ?? 0],
+            ["Checked in", activeAgentKpis?.checkedIn ?? 0],
+            ["Results received", reported],
+            ["Open incidents", activeDashboard?.openIncidents ?? activeAgentKpis?.openIncidents ?? 0],
           ].map(([label, count]) => (
             <div key={label} className="rounded-[12px] bg-card px-[14px] py-[12px]">
               <div className="text-[12px] font-medium text-ink">{label}</div>
@@ -364,14 +475,20 @@ export default function CommandCenter() {
           <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-[12px] font-medium text-ink">Field status map</h3>
-              {(agentOverview?.kpis.activePanicAlerts ?? 0) > 0 && (
+              {(activeAgentKpis?.activePanicAlerts ?? 0) > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FAECEB] px-2 py-0.5 text-[11px] font-semibold text-failed">
                   <AlertTriangle size={11} />
-                  {agentOverview?.kpis.activePanicAlerts} panic alert{(agentOverview?.kpis.activePanicAlerts ?? 0) > 1 ? "s" : ""}
+                  {activeAgentKpis?.activePanicAlerts} panic alert{(activeAgentKpis?.activePanicAlerts ?? 0) > 1 ? "s" : ""}
                 </span>
               )}
             </div>
-            <NigeriaMap height={320} puStatuses={agentOverview?.puStatuses} />
+            {displayMode === "simulation" ? (
+              <div className="flex h-[320px] items-center justify-center rounded-[12px] bg-subtle text-center text-[12px] text-mut">
+                Sample result counts are illustrative and are not mapped to real polling units.
+              </div>
+            ) : (
+              <NigeriaMap height={320} puStatuses={agentOverview?.puStatuses} />
+            )}
           </div>
 
           <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
@@ -379,13 +496,13 @@ export default function CommandCenter() {
               <h3 className="text-[12px] font-medium text-ink">Live field feed</h3>
               <span className="text-[11px] text-mut">Check-ins, checkpoints, results, incidents</span>
             </div>
-            {!agentOverview || agentOverview.liveFeed.length === 0 ? (
+            {activeLiveFeed.length === 0 ? (
               <div className="flex h-[320px] items-center justify-center text-[12px] text-mut">
                 No agent check-ins or submissions yet.
               </div>
             ) : (
               <ul className="max-h-[320px] divide-y divide-line overflow-y-auto pr-1">
-                {agentOverview.liveFeed.slice(0, 20).map((ev) => (
+                {activeLiveFeed.slice(0, 20).map((ev) => (
                   <li key={`${ev.kind}-${ev.id}`} className="py-2 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <div className="flex items-center gap-1.5 min-w-0">

@@ -272,6 +272,9 @@ export function withAdminDemoData<T>(path: string, data: T): T {
   if (!isAdminDemoModeEnabled()) return data;
 
   const normalizedPath = path.split("?")[0].replace(/\/+$/, "") || "/";
+  if (normalizedPath === "/analytics/dashboard" && path.includes("electionId=") && path.includes("contestId=")) {
+    return data;
+  }
   const fixture = demoData[normalizedPath];
   if (fixture) return fixture as T;
 

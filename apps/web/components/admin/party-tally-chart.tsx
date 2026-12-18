@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { API_BASE } from "@/lib/api";
 import { adminFetch } from "@/lib/admin-api";
+import type { PartyTally, VoteUpdateRate } from "@/lib/election-simulation";
 
-type DisplayMode = "live" | "simulation";
-type UpdateRate = "fast" | "steady" | "slow" | "unchanged" | "correction" | "current";
+export type PartyTallyDisplayMode = "live" | "simulation";
 
 interface Election {
   id: string;
   name: string;
+  isDemo?: boolean;
 }
 
 interface Contest {
@@ -29,38 +30,23 @@ interface PublicResults {
   updatedAt: string;
 }
 
-interface PartyTally {
-  key: string;
-  name: string;
-  votes: number;
-}
-
 interface RateUpdate {
-  rate: UpdateRate;
+  rate: VoteUpdateRate;
   delta: number;
 }
 
-interface SimulatedParty extends PartyTally {
-  targetVotes: number;
-  increasePerTick: number;
+interface PartyTallyChartProps {
+  mode: PartyTallyDisplayMode;
+  onModeChange: (mode: PartyTallyDisplayMode) => void;
+  onSelectionChange: (selection: { electionId: string | null; contestId: string | null }) => void;
+  simulationTallies: PartyTally[];
+  simulationReportingUnits: number;
+  simulationTotalUnits: number;
 }
 
-interface SimulationState {
-  tallies: SimulatedParty[];
-  rates: Record<string, RateUpdate>;
-}
-
-const SIMULATION_INTERVAL_MS = 1_600;
 const LIVE_POLL_INTERVAL_MS = 12_000;
-const SIMULATION_PACE = [1, 0.7, 1.25, 0.9, 0.5, 1.15];
-const INITIAL_SIMULATION: SimulatedParty[] = [
-  { key: "unity-democratic-front", name: "Unity Democratic Front", votes: 22_400, targetVotes: 164_000, increasePerTick: 620 },
-  { key: "national-progress-party", name: "National Progress Party", votes: 16_200, targetVotes: 121_000, increasePerTick: 390 },
-  { key: "peoples-reform-alliance", name: "People's Reform Alliance", votes: 9_300, targetVotes: 78_000, increasePerTick: 180 },
-  { key: "green-future-movement", name: "Green Future Movement", votes: 3_900, targetVotes: 32_000, increasePerTick: 60 },
-];
 
-const RATE_COLORS: Record<UpdateRate, string> = {
+const RATE_COLORS: Record<VoteUpdateRate, string> = {
   fast: "#2E9B3E",
   steady: "#E2A03F",
   slow: "#D9822B",
@@ -69,7 +55,7 @@ const RATE_COLORS: Record<UpdateRate, string> = {
   current: "#C8C8CC",
 };
 
-const RATE_LABELS: Record<UpdateRate, string> = {
+const RATE_LABELS: Record<VoteUpdateRate, string> = {
   fast: "Fast",
   steady: "Steady",
   slow: "Slow",
@@ -78,7 +64,7 @@ const RATE_LABELS: Record<UpdateRate, string> = {
   current: "Current",
 };
 
-function classifyUpdate(delta: number): UpdateRate {
+function classifyUpdate(delta: number): VoteUpdateRate {
   if (delta < 0) return "correction";
   if (delta >= 500) return "fast";
   if (delta >= 150) return "steady";
@@ -86,8 +72,8 @@ function classifyUpdate(delta: number): UpdateRate {
   return "unchanged";
 }
 
-function groupByParty(results: PublicResults): PartyTally[] {
-  const grouped = new Map<string, PartyTally>();
+function groupByParty(results: PublicResults): Omit<PartyTally, "delta" | "rate">[] {
+  const grouped = new Map<string, Omit<PartyTally, "delta" | "rate">>();
   for (const candidate of results.candidates) {
     const name = candidate.party?.trim() || "Independent";
     const key = name.toLowerCase();
@@ -98,8 +84,14 @@ function groupByParty(results: PublicResults): PartyTally[] {
   return [...grouped.values()].sort((a, b) => b.votes - a.votes);
 }
 
-export function PartyTallyChart() {
-  const [mode, setMode] = useState<DisplayMode>("live");
+export function PartyTallyChart({
+  mode,
+  onModeChange,
+  onSelectionChange,
+  simulationTallies,
+  simulationReportingUnits,
+  simulationTotalUnits,
+}: PartyTallyChartProps) {
   const [elections, setElections] = useState<Election[]>([]);
   const [electionId, setElectionId] = useState("");
   const [contests, setContests] = useState<Contest[]>([]);
@@ -108,19 +100,13 @@ export function PartyTallyChart() {
   const [contestError, setContestError] = useState<string | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveTallies, setLiveTallies] = useState<PartyTally[]>([]);
-  const [liveRates, setLiveRates] = useState<Record<string, RateUpdate>>({});
   const [liveResults, setLiveResults] = useState<PublicResults | null>(null);
   const [liveUpdatedAt, setLiveUpdatedAt] = useState<string | null>(null);
   const [electionsLoading, setElectionsLoading] = useState(true);
   const [contestsLoading, setContestsLoading] = useState(false);
   const [liveLoading, setLiveLoading] = useState(false);
   const [transport, setTransport] = useState<"realtime" | "polling">("polling");
-  const [simulation, setSimulation] = useState<SimulationState>({
-    tallies: INITIAL_SIMULATION,
-    rates: {},
-  });
   const previousTalliesRef = useRef<Map<string, number>>(new Map());
-  const simulationTickRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -129,13 +115,21 @@ export function PartyTallyChart() {
       if (data === null) {
         setElectionError("Could not load published elections. Check the connection and try again.");
       } else {
-        setElections(data);
-        setElectionId(data[0]?.id ?? "");
+        const actualElections = data.filter((election) => election.isDemo === false);
+        setElections(actualElections);
+        setElectionId(actualElections[0]?.id ?? "");
       }
       setElectionsLoading(false);
     });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    onSelectionChange({
+      electionId: electionId || null,
+      contestId: contestId || null,
+    });
+  }, [contestId, electionId, onSelectionChange]);
 
   useEffect(() => {
     if (!electionId) {
@@ -169,7 +163,6 @@ export function PartyTallyChart() {
       setLiveLoading(false);
       setLiveError(null);
       setLiveTallies([]);
-      setLiveRates({});
       setLiveResults(null);
       setLiveUpdatedAt(null);
       return;
@@ -181,7 +174,6 @@ export function PartyTallyChart() {
     setLiveLoading(true);
     setLiveError(null);
     setLiveTallies([]);
-    setLiveRates({});
     setLiveResults(null);
     setLiveUpdatedAt(null);
     setTransport("polling");
@@ -200,18 +192,18 @@ export function PartyTallyChart() {
       }
 
       const tallies = groupByParty(data);
-      const nextRates: Record<string, RateUpdate> = {};
-      for (const tally of tallies) {
+      const nextTallies = tallies.map((tally) => {
         const previous = previousTalliesRef.current.get(tally.key);
-        nextRates[tally.key] = previous === undefined
+        const delta = previous === undefined ? 0 : tally.votes - previous;
+        const update: RateUpdate = previous === undefined
           ? { rate: "current", delta: 0 }
-          : { rate: classifyUpdate(tally.votes - previous), delta: tally.votes - previous };
-      }
+          : { rate: classifyUpdate(delta), delta };
+        return { ...tally, ...update };
+      });
       previousTalliesRef.current = new Map<string, number>(
-        tallies.map((tally): [string, number] => [tally.key, tally.votes]),
+        nextTallies.map((tally): [string, number] => [tally.key, tally.votes]),
       );
-      setLiveTallies(tallies);
-      setLiveRates(nextRates);
+      setLiveTallies(nextTallies);
       setLiveResults(data);
       setLiveUpdatedAt(new Date().toISOString());
       setLiveError(null);
@@ -258,38 +250,7 @@ export function PartyTallyChart() {
     };
   }, [contestId, electionId, mode]);
 
-  useEffect(() => {
-    if (mode !== "simulation") return;
-    const timerId = setInterval(() => {
-      simulationTickRef.current += 1;
-      const pace = SIMULATION_PACE[(simulationTickRef.current - 1) % SIMULATION_PACE.length];
-      setSimulation((current) => {
-        const nextRates: Record<string, RateUpdate> = {};
-        const nextTallies = current.tallies.map((party) => {
-          const increment = Math.min(
-            party.targetVotes - party.votes,
-            Math.round(party.increasePerTick * pace),
-          );
-          nextRates[party.key] = { rate: classifyUpdate(increment), delta: increment };
-          return { ...party, votes: party.votes + increment };
-        });
-        return { tallies: nextTallies, rates: nextRates };
-      });
-    }, SIMULATION_INTERVAL_MS);
-    return () => clearInterval(timerId);
-  }, [mode]);
-
-  const startSimulation = () => {
-    simulationTickRef.current = 0;
-    setSimulation({
-      tallies: INITIAL_SIMULATION.map((party) => ({ ...party })),
-      rates: {},
-    });
-    setMode("simulation");
-  };
-
-  const activeTallies = mode === "simulation" ? simulation.tallies : liveTallies;
-  const activeRates = mode === "simulation" ? simulation.rates : liveRates;
+  const activeTallies = mode === "simulation" ? simulationTallies : liveTallies;
   const voteTotal = activeTallies.reduce((total, party) => total + party.votes, 0);
   const highestTally = Math.max(1, ...activeTallies.map((party) => party.votes));
   const selectedElection = elections.find((election) => election.id === electionId);
@@ -316,7 +277,7 @@ export function PartyTallyChart() {
           <button
             aria-pressed={mode === "live"}
             className={`rounded-[7px] px-3 py-1.5 text-[11px] font-medium ${mode === "live" ? "bg-white text-ink shadow-sm" : "text-mut"}`}
-            onClick={() => setMode("live")}
+            onClick={() => onModeChange("live")}
             type="button"
           >
             Live results
@@ -324,7 +285,7 @@ export function PartyTallyChart() {
           <button
             aria-pressed={mode === "simulation"}
             className={`rounded-[7px] px-3 py-1.5 text-[11px] font-medium ${mode === "simulation" ? "bg-white text-ink shadow-sm" : "text-mut"}`}
-            onClick={startSimulation}
+            onClick={() => onModeChange("simulation")}
             type="button"
           >
             Simulation
@@ -342,7 +303,7 @@ export function PartyTallyChart() {
             onChange={(event) => setElectionId(event.target.value)}
             value={electionId}
           >
-            {elections.length === 0 ? <option value="">No published elections</option> : null}
+            {elections.length === 0 ? <option value="">No actual elections available</option> : null}
             {elections.map((election) => <option key={election.id} value={election.id}>{election.name}</option>)}
           </select>
           <label className="sr-only" htmlFor="party-tally-contest">Contest</label>
@@ -386,7 +347,7 @@ export function PartyTallyChart() {
           </div>
           <div className="mt-0.5 text-[10px] text-mut">
             {mode === "simulation"
-              ? "Sample votes counted"
+              ? `${simulationReportingUnits.toLocaleString("en-NG")} of ${simulationTotalUnits.toLocaleString("en-NG")} sample polling units reported`
               : liveResults
                 ? `${liveResults.reportingUnits.toLocaleString("en-NG")} of ${liveResults.totalUnits.toLocaleString("en-NG")} polling units reported`
                 : "Published results only"}
@@ -401,7 +362,7 @@ export function PartyTallyChart() {
       {mode === "live" && (electionsLoading || contestsLoading || liveLoading) ? (
         <p className="py-8 text-center text-[11px] text-mut">Loading published results…</p>
       ) : mode === "live" && liveUnavailable ? (
-        <p className="py-8 text-center text-[11px] text-mut">No published elections are available. Switch to Simulation to preview example counts.</p>
+        <p className="py-8 text-center text-[11px] text-mut">No actual elections are available. Switch to Simulation to preview example counts.</p>
       ) : mode === "live" && !contestError && !electionError && contests.length === 0 ? (
         <p className="py-8 text-center text-[11px] text-mut">No contests are available for this election yet.</p>
       ) : activeTallies.length === 0 ? (
@@ -415,7 +376,7 @@ export function PartyTallyChart() {
       ) : (
         <div aria-live="polite" className="space-y-3 py-4">
           {activeTallies.map((party) => {
-            const update = activeRates[party.key] ?? { rate: "current" as const, delta: 0 };
+            const update = { rate: party.rate, delta: party.delta };
             const width = Math.max(0, Math.min(100, (party.votes / highestTally) * 100));
             const rateText = update.rate === "current" || update.rate === "unchanged"
               ? RATE_LABELS[update.rate]
@@ -452,7 +413,7 @@ export function PartyTallyChart() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-[10px] text-mut">
         <div className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Vote update rate legend">
-          {(["fast", "steady", "slow", "unchanged", "correction"] as UpdateRate[]).map((rate) => (
+          {(["fast", "steady", "slow", "unchanged", "correction"] as VoteUpdateRate[]).map((rate) => (
             <span key={rate} className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: RATE_COLORS[rate] }} />
               {RATE_LABELS[rate]}
