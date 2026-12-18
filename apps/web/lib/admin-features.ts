@@ -25,8 +25,8 @@ export const ADMIN_FEATURES = {
   candidates:    false,
   parties:       false,
 
-  // System (hidden for now — flip to `true` to restore)
-  team:          false,
+  // System
+  team:          true,
   notifications: false,
   audit:         false,
   integrations:  false,

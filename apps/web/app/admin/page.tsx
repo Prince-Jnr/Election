@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { adminFetch } from "@/lib/admin-api";
 import { useControlRoom } from "@/lib/use-control-room";
+import { PartyTallyChart } from "@/components/admin/party-tally-chart";
 
 const NigeriaMap = dynamic(
   () => import("@/components/map/nigeria-map").then((m) => m.NigeriaMap),
@@ -249,6 +250,8 @@ export default function CommandCenter() {
         ))}
         <button className="kpi-add grid min-h-[68px] place-items-center rounded-[12px] bg-card text-[20px] text-mut" aria-label="Add KPI"><Plus size={16} /></button>
       </section>
+
+      <PartyTallyChart />
 
       <section className="mb-3.5 grid grid-cols-1 gap-2.5 xl:grid-cols-[1fr_1.35fr_1.1fr]">
         <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">

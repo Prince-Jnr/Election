@@ -17,6 +17,7 @@ import {
   Menu,
   MessageSquareCode,
   Radio,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -34,6 +35,7 @@ const navItems = [
   { href: "/admin/assignments", label: "Assignments", icon: ClipboardList },
   { href: "/admin/evidence", label: "Evidence", icon: Images },
   { href: "/admin/reports", label: "Reports", icon: FileText },
+  { href: "/admin/team", label: "Team & Roles", icon: UserCog },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
