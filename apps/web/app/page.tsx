@@ -1,4 +1,6 @@
 // Proper Next.js page component
+import Link from "next/link";
+
 export default function Home() {
   return (
     <div style={{
@@ -113,12 +115,11 @@ export default function Home() {
         </div>
         
         <div style={{ textAlign: 'center', paddingTop: '24px', borderTop: '1px solid #e9ecef' }}>
-          <div style={{ display: 'inline-block', backgroundColor: '#155EEF', color: 'white', 
-                       padding: '12px 24px', borderRadius: '8px', fontWeight: 'bold', 
-                       textDecoration: 'none', cursor: 'pointer' }}
-               onClick={() => window.location.href = '/admin'}>
+          <Link href="/admin" style={{ display: 'inline-block', backgroundColor: '#155EEF', color: 'white',
+                       padding: '12px 24px', borderRadius: '8px', fontWeight: 'bold',
+                       textDecoration: 'none', cursor: 'pointer' }}>
             🎮 Go to Interactive Dashboard →
-          </div>
+          </Link>
           <p style={{ color: '#6c757d', fontSize: '14px', marginTop: '16px' }}>
             <strong>Servers:</strong> Backend: http://localhost:4000 • Frontend: http://localhost:3000
           </p>
