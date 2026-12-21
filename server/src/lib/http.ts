@@ -2,7 +2,10 @@ import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { HttpError, forbidden, unauthorized } from "./errors";
 import { hasPermission, isWithinGeographicScope, type Permission, type GeoTarget } from "@ewn/permissions";
-import { loadActor, type RequestActor } from "./auth-context";
+import { loadActor, loadPrototypeActor, type RequestActor } from "./auth-context";
+import { loadServerEnv } from "@ewn/config";
+
+const env = loadServerEnv();
 import { verifyAccessToken } from "./jwt";
 
 export type AuthedRequest = Request & { actor: RequestActor };
@@ -24,6 +27,17 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     (req as AuthedRequest).actor = actor;
     next();
   } catch (e) {
+    if (env.authOpen) {
+      try {
+        const actor = await loadPrototypeActor();
+        if (actor) {
+          (req as AuthedRequest).actor = actor;
+          return next();
+        }
+      } catch {
+        // fall through to the normal auth error
+      }
+    }
     next(e instanceof HttpError ? e : unauthorized("Invalid or expired token"));
   }
 }

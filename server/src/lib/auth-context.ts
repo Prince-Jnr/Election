@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../db";
 import { observerProfiles, pollingUnitAgents, roles, userRoles, userScopeAssignments, users } from "../db/schema";
 import { effectivePermissions, type Actor, type GeographicScope } from "@ewn/permissions";
@@ -54,6 +54,37 @@ export async function loadActor(userId: string, sessionId: string): Promise<Requ
     agentId: agent?.id ?? null,
     sessionId,
   };
+}
+
+const PROTOTYPE_ROLE_CANDIDATES = ["PLATFORM_OWNER", "TECHNICAL_ADMINISTRATOR"] as const;
+let prototypeActorCache: RequestActor | null = null;
+
+/**
+ * Prototype mode (AUTH_OPEN=true): resolve the first active privileged user
+ * and act as them for every request. Cached; returns null when none exists.
+ */
+export async function loadPrototypeActor(): Promise<RequestActor | null> {
+  if (prototypeActorCache) return prototypeActorCache;
+  for (const roleName of PROTOTYPE_ROLE_CANDIDATES) {
+    const [row] = await db
+      .select({ userId: userRoles.userId })
+      .from(userRoles)
+      .innerJoin(roles, eq(roles.id, userRoles.roleId))
+      .innerJoin(users, eq(users.id, userRoles.userId))
+      .where(
+        and(
+          eq(roles.name, roleName),
+          eq(users.status, "ACTIVE"),
+          isNull(users.deletedAt),
+        ),
+      )
+      .limit(1);
+    if (row) {
+      prototypeActorCache = await loadActor(row.userId, "prototype");
+      return prototypeActorCache;
+    }
+  }
+  return null;
 }
 
 export function actorFromToken(token: string): { userId: string; sessionId: string } {

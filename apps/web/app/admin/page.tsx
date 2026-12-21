@@ -1,25 +1,11 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { adminFetch } from "@/lib/admin-api";
 import { useControlRoom } from "@/lib/use-control-room";
 import { PartyTallyChart, type PartyTallyDisplayMode } from "@/components/admin/party-tally-chart";
 import { createElectionSimulation, SIMULATION_RESULT_COUNT } from "@/lib/election-simulation";
-
-const NigeriaMap = dynamic(
-  () => import("@/components/map/nigeria-map").then((m) => m.NigeriaMap),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-[320px] items-center justify-center rounded-[12px] border border-line bg-subtle text-[12px] text-mut">
-        Loading map…
-      </div>
-    ),
-  },
-);
 
 interface Dashboard {
   totalPollingUnits: number;
@@ -44,8 +30,6 @@ interface Dashboard {
     lga: string;
   }[];
 }
-
-type Scope = "National" | "Lagos" | "Taraba" | "FCT";
 
 function Donut({ reported, values }: { reported: number; values: number[] }) {
   const colors = ["#2E9B3E", "#E2A03F", "#D9822B", "#C4504B"];
@@ -177,9 +161,7 @@ function BarChart({ values }: { values?: number[] }) {
 
 export default function CommandCenter() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [scope, setScope] = useState<Scope>("National");
-  const [metricMode, setMetricMode] = useState<"numbers" | "percent">("numbers");
-  const [displayMode, setDisplayMode] = useState<PartyTallyDisplayMode>("live");
+  const [displayMode, setDisplayMode] = useState<PartyTallyDisplayMode>("simulation");
   const [electionSelection, setElectionSelection] = useState<{ electionId: string | null; contestId: string | null }>({
     electionId: null,
     contestId: null,
@@ -189,7 +171,6 @@ export default function CommandCenter() {
     previousReportedCount: 0,
     startedAt: Date.now(),
   });
-  const [period, setPeriod] = useState(1);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const { overview: agentOverview, transport } = useControlRoom(electionSelection.electionId ?? undefined);
@@ -286,7 +267,6 @@ export default function CommandCenter() {
   const flagged = activeDashboard?.flaggedSubmissions ?? 0;
   const failed = activeDashboard?.failedSubmissions ?? 0;
   const values = [verified, underReview, flagged, failed];
-  const totalUnits = activeDashboard?.totalPollingUnits ?? 0;
   const recentResults = activeDashboard?.recentResults ?? [];
   const activeAgentKpis = displayMode === "simulation"
     ? simulation.agentKpis
@@ -307,52 +287,22 @@ export default function CommandCenter() {
     ["Open incidents", activeDashboard?.openIncidents ?? 0],
   ] as const;
 
-  const periodLabel = ["Day −1", "Election day", "Day +1", "Day +2"][period];
-
   return (
     <div className="ops-dashboard min-w-0">
-      <div className="mb-3 grid grid-cols-2 items-center gap-2 sm:flex">
-        <div className="col-span-2 flex min-w-0 gap-[18px] overflow-x-auto sm:flex-1">
-          {(["National", "Lagos", "Taraba", "FCT"] as Scope[]).map((item) => (
-            <button
-              key={item}
-              onClick={() => setScope(item)}
-              className={`border-b-2 px-0.5 py-2 whitespace-nowrap ${scope === item ? "border-ink font-medium text-ink" : "border-transparent text-mut"}`}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-        <div className="flex w-fit whitespace-nowrap rounded-[10px] bg-white p-[3px]">
-          {(["numbers", "percent"] as const).map((item) => (
-            <button
-              key={item}
-              onClick={() => setMetricMode(item)}
-              className={`rounded-[7px] px-3 py-[5px] text-[12px] ${metricMode === item ? "bg-bg font-medium text-ink" : "text-mut"}`}
-            >
-              {item === "numbers" ? "In numbers" : "In percent"}
-            </button>
-          ))}
-        </div>
-        <div className="flex w-fit items-center gap-2 justify-self-start rounded-[10px] bg-white p-[3px]">
-          <button aria-label="Previous day" onClick={() => setPeriod((period + 3) % 4)} className="grid h-7 w-7 place-items-center rounded-[7px] hover:bg-bg"><ChevronLeft size={15} /></button>
-          <span className="min-w-[84px] text-center text-[12px] font-medium">{periodLabel}</span>
-          <button aria-label="Next day" onClick={() => setPeriod((period + 1) % 4)} className="grid h-7 w-7 place-items-center rounded-[7px] hover:bg-bg"><ChevronRight size={15} /></button>
-        </div>
+      <div className="mb-3">
+        <h1 className="text-lg font-semibold text-ink mb-1">Election Results Simulation</h1>
+        <p className="text-sm text-mut">Simulated election monitoring dashboard</p>
       </div>
 
-      <section className="mb-2.5 grid grid-cols-3 gap-2 [&_.kpi-add]:hidden xl:grid-cols-[repeat(6,minmax(0,1fr))_56px] [&_.kpi-add]:xl:grid">
+      <section className="mb-2.5 grid grid-cols-3 gap-2 xl:grid-cols-6">
         {kpis.map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
-            <div className="truncate text-[11px] text-mut">{label}</div>
-            <div className="mt-0.5 text-[22px] font-medium leading-tight tracking-tight text-ink">
-              {metricMode === "percent"
-                ? `${totalUnits > 0 ? Math.round((Number(value) / totalUnits) * 1000) / 10 : 0}%`
-                : Number(value).toLocaleString()}
+          <div key={label} className="min-w-0 rounded-lg bg-card px-3 py-3 border border-line">
+            <div className="truncate text-xs text-mut">{label}</div>
+            <div className="mt-1 text-xl font-semibold text-ink">
+              {Number(value).toLocaleString()}
             </div>
           </div>
         ))}
-        <button className="kpi-add grid min-h-[68px] place-items-center rounded-[12px] bg-card text-[20px] text-mut" aria-label="Add KPI"><Plus size={16} /></button>
       </section>
 
       <PartyTallyChart
@@ -364,166 +314,111 @@ export default function CommandCenter() {
         simulationTotalUnits={simulation.totalPollingUnits}
       />
 
-      {dashboardError && displayMode === "live" ? (
-        <p className="mb-3 rounded-[8px] bg-[#f8e9e8] px-3 py-2 text-[11px] text-failed" role="alert">{dashboardError}</p>
-      ) : null}
-
-      <section className="mb-3.5 grid grid-cols-1 gap-2.5 xl:grid-cols-[1fr_1.35fr_1.1fr]">
-        <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
-          <div className="mb-2 flex h-[24px] items-center gap-2">
-            <h2 className="flex-1 text-[12px] font-medium">Submissions</h2>
-            <div className="flex rounded-[9px] bg-bg p-[3px]">
-              {["1h", "6h", "All"].map((item) => <button key={item} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${item === "All" ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
-            </div>
-          </div>
+      <section className="mb-3 grid grid-cols-1 gap-2 xl:grid-cols-3">
+        <div className="min-w-0 rounded-lg bg-card px-3 py-3 border border-line">
+          <h2 className="text-sm font-medium mb-3">Submissions</h2>
           <Donut reported={reported} values={values} />
         </div>
 
-        <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
-          <div className="mb-2 flex h-[24px] items-center gap-2">
-            <h2 className="flex-1 text-[12px] font-medium">Results received per hour</h2>
-            <div className="flex rounded-[9px] bg-bg p-[3px]">
-              {["Day −1", "Election day", "Day +1"].map((item, i) => <button key={item} onClick={() => setPeriod(i)} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${i === period ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
-            </div>
-          </div>
+        <div className="min-w-0 rounded-lg bg-card px-3 py-3 border border-line">
+          <h2 className="text-sm font-medium mb-3">Results received per hour</h2>
           <LineChart current={activeDashboard?.hourlyResults} previous={activeDashboard?.previousHourlyResults} />
         </div>
 
-        <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
-          <div className="mb-2 flex h-[24px] items-center gap-2">
-            <h2 className="flex-1 text-[12px] font-medium">Verified per day</h2>
-            <div className="flex rounded-[9px] bg-bg p-[3px]">
-              {["7 days", "14 days"].map((item) => <button key={item} className={`rounded-[7px] px-2 py-0.5 text-[11px] ${item === "7 days" ? "bg-white text-ink" : "text-mut"}`}>{item}</button>)}
-            </div>
-          </div>
+        <div className="min-w-0 rounded-lg bg-card px-3 py-3 border border-line">
+          <h2 className="text-sm font-medium mb-3">Verified per day</h2>
           <BarChart values={activeDashboard?.verifiedPerDay} />
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-[12px] bg-card px-2 pb-3 pt-1">
+      <section className="overflow-hidden rounded-lg bg-card border border-line p-3">
+        <h2 className="text-sm font-medium mb-3">Recent Submissions</h2>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse">
             <thead>
-              <tr className="text-left text-[12px] text-mut">
-                <th className="w-7 px-2 py-2.5 font-normal"></th>
-                <th className="px-2 py-2.5 font-normal">Unit ID</th>
-                <th className="px-2 py-2.5 font-normal">Votes cast ⇅</th>
-                <th className="px-2 py-2.5 font-normal">Observer</th>
-                <th className="px-2 py-2.5 font-normal">Verifier</th>
-                <th className="px-2 py-2.5 font-normal">Time</th>
-                <th className="px-2 py-2.5 font-normal">Issues</th>
-                <th className="px-2 py-2.5 font-normal">Note</th>
-                <th className="px-2 py-2.5 font-normal">LGA</th>
+              <tr className="text-left text-xs text-mut border-b border-line">
+                <th className="px-2 py-2 font-medium">Unit ID</th>
+                <th className="px-2 py-2 font-medium">Votes cast</th>
+                <th className="px-2 py-2 font-medium">Observer</th>
+                <th className="px-2 py-2 font-medium">Verifier</th>
+                <th className="px-2 py-2 font-medium">Time</th>
+                <th className="px-2 py-2 font-medium">Issues</th>
+                <th className="px-2 py-2 font-medium">LGA</th>
               </tr>
             </thead>
             <tbody>
               {dashboardLoading && displayMode === "live" ? (
-                <tr className="border-t border-line"><td colSpan={9} className="px-2 py-6 text-center text-mut">Loading submissions…</td></tr>
+                <tr><td colSpan={7} className="px-2 py-6 text-center text-sm text-mut">Loading submissions…</td></tr>
               ) : recentResults.length ? recentResults.map((result) => (
-                <tr key={result.id} className="border-t border-line text-ink">
-                  <td className="px-2 py-3" />
-                  <td className="px-2 py-3 font-semibold">{result.pollingUnitId}</td>
+                <tr key={result.id} className="border-b border-line text-sm text-ink">
+                  <td className="px-2 py-3 font-medium">{result.pollingUnitId}</td>
                   <td className="px-2 py-3">{result.totalBallotsCast.toLocaleString()}</td>
                   <td className="px-2 py-3">{result.observer}</td>
                   <td className="px-2 py-3">{result.verifier}</td>
                   <td className="px-2 py-3">{new Date(result.submittedAt).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })}</td>
                   <td className="px-2 py-3">{result.issues}</td>
-                  <td className="px-2 py-3">{result.note}</td>
                   <td className="px-2 py-3">{result.lga}</td>
                 </tr>
               )) : (
-                <tr className="border-t border-line"><td colSpan={9} className="px-2 py-8 text-center text-mut">No submissions yet.</td></tr>
+                <tr><td colSpan={7} className="px-2 py-8 text-center text-sm text-mut">No submissions yet.</td></tr>
               )}
             </tbody>
           </table>
         </div>
       </section>
 
-      <section className="mt-3.5 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="text-[12px] font-semibold text-ink">Polling unit agents & live control room</h2>
-            <span className="inline-flex items-center gap-1 rounded-[7px] bg-card px-2 py-0.5 text-[11px] text-mut border border-line">
-              {displayMode === "simulation" ? "Simulation data" : transport === "realtime" ? "Realtime" : "Polling 12s"}
-            </span>
-          </div>
-          <Link
-            href="/admin/agents"
-            className="text-[11px] font-medium text-brand hover:underline"
-          >
-            Manage agents & inbox →
-          </Link>
-        </div>
+      <section className="mt-3 space-y-2">
+        <h2 className="text-sm font-semibold text-ink">Polling Units Overview</h2>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
             ["PUs with an agent", activeAgentKpis?.pusWithAgent ?? 0],
             ["Checked in", activeAgentKpis?.checkedIn ?? 0],
             ["Results received", reported],
             ["Open incidents", activeDashboard?.openIncidents ?? activeAgentKpis?.openIncidents ?? 0],
           ].map(([label, count]) => (
-            <div key={label} className="rounded-[12px] bg-card px-[14px] py-[12px]">
-              <div className="text-[12px] font-medium text-ink">{label}</div>
-              <div className="mt-2.5 text-[22px] font-semibold leading-none tabular-nums text-ink">
+            <div key={label} className="rounded-lg bg-card px-3 py-3 border border-line">
+              <div className="text-xs text-mut">{label}</div>
+              <div className="mt-2 text-xl font-semibold text-ink">
                 {Number(count).toLocaleString("en-NG")}
               </div>
             </div>
           ))}
         </div>
 
-        <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-[12px] font-medium text-ink">Field status map</h3>
-              {(activeAgentKpis?.activePanicAlerts ?? 0) > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FAECEB] px-2 py-0.5 text-[11px] font-semibold text-failed">
-                  <AlertTriangle size={11} />
-                  {activeAgentKpis?.activePanicAlerts} panic alert{(activeAgentKpis?.activePanicAlerts ?? 0) > 1 ? "s" : ""}
-                </span>
-              )}
+        <div className="grid gap-2 lg:grid-cols-2">
+          <div className="min-w-0 rounded-lg bg-card px-3 py-3 border border-line">
+            <h3 className="text-sm font-medium text-ink mb-3">Field status map</h3>
+            <div className="flex h-[320px] items-center justify-center rounded-lg bg-subtle text-center text-sm text-mut">
+              Sample result counts are illustrative and are not mapped to real polling units.
             </div>
-            {displayMode === "simulation" ? (
-              <div className="flex h-[320px] items-center justify-center rounded-[12px] bg-subtle text-center text-[12px] text-mut">
-                Sample result counts are illustrative and are not mapped to real polling units.
-              </div>
-            ) : (
-              <NigeriaMap height={320} puStatuses={agentOverview?.puStatuses} />
-            )}
           </div>
 
-          <div className="min-w-0 rounded-[12px] bg-card px-[14px] py-[12px]">
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-[12px] font-medium text-ink">Live field feed</h3>
-              <span className="text-[11px] text-mut">Check-ins, checkpoints, results, incidents</span>
-            </div>
+          <div className="min-w-0 rounded-lg bg-card px-3 py-3 border border-line">
+            <h3 className="text-sm font-medium text-ink mb-3">Live field feed</h3>
             {activeLiveFeed.length === 0 ? (
-              <div className="flex h-[320px] items-center justify-center text-[12px] text-mut">
+              <div className="flex h-[320px] items-center justify-center text-sm text-mut">
                 No agent check-ins or submissions yet.
               </div>
             ) : (
-              <ul className="max-h-[320px] divide-y divide-line overflow-y-auto pr-1">
+              <ul className="max-h-[320px] divide-y divide-line overflow-y-auto">
                 {activeLiveFeed.slice(0, 20).map((ev) => (
-                  <li key={`${ev.kind}-${ev.id}`} className="py-2 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <li key={`${ev.kind}-${ev.id}`} className="py-2">
+                    <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="rounded-[5px] bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink">
+                        <span className="rounded bg-subtle px-1.5 py-0.5 text-xs font-medium text-ink">
                           {ev.kind.replace("_", " ")}
                         </span>
                         <span className="truncate font-medium text-ink">{ev.agentName}</span>
                         {ev.pollingUnitCode && (
-                          <span className="font-mono text-[10px] text-mut">{ev.pollingUnitCode}</span>
-                        )}
-                        {ev.isUrgent && (
-                          <span className="rounded-[5px] bg-[#FAECEB] px-1.5 py-0.5 text-[10px] font-semibold text-failed">
-                            Panic
-                          </span>
+                          <span className="font-mono text-xs text-mut">{ev.pollingUnitCode}</span>
                         )}
                       </div>
-                      <span className="shrink-0 tabular-nums text-mut">
+                      <span className="shrink-0 text-mut">
                         {new Date(ev.at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })}
                       </span>
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] text-mut">{ev.summary}</div>
+                    <div className="mt-1 truncate text-xs text-mut">{ev.summary}</div>
                   </li>
                 ))}
               </ul>
@@ -532,7 +427,7 @@ export default function CommandCenter() {
         </div>
       </section>
 
-      <p className="mt-2.5 text-[11px] text-mut">Unreported units are missing, never counted as zero.</p>
+      <p className="mt-2 text-xs text-mut">This is a demonstration with simulated data.</p>
     </div>
   );
 }

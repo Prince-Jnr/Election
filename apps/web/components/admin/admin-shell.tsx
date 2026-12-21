@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
 import {
   BarChart3,
   ClipboardList,
@@ -13,7 +13,6 @@ import {
   Grid2X2,
   Images,
   TriangleAlert,
-  LogOut,
   Menu,
   MessageSquareCode,
   Radio,
@@ -21,7 +20,6 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { adminFetch } from "@/lib/admin-api";
 
 const navItems = [
   { href: "/admin", label: "Command center", icon: Grid2X2 },
@@ -40,91 +38,54 @@ const navItems = [
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [authState, setAuthState] = useState<"checking" | "authorized" | "denied">("checking");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  useEffect(() => {
-    let active = true;
-    adminFetch<{ fullName?: string; email?: string; roles?: string[] }>("/auth/me")
-      .then((me) => {
-        if (!active) return;
-        if (!me) {
-          setAuthState("denied");
-          router.replace("/auth?mode=admin");
-          return;
-        }
-        const roles = me.roles ?? [];
-        const hasAdminAccess = roles.some((role) =>
-          ["PLATFORM_OWNER", "TECHNICAL_ADMINISTRATOR", "NATIONAL_COORDINATOR", "STATE_COORDINATOR", "LGA_COORDINATOR", "VERIFICATION_OFFICER", "ANALYST"].includes(role),
-        );
-        if (!hasAdminAccess) {
-          setAuthState("denied");
-          router.replace(roles.includes("OBSERVER") ? "/observer" : "/auth?mode=admin");
-          return;
-        }
-        localStorage.setItem("ewn.user", JSON.stringify(me));
-        setAuthState("authorized");
-      })
-      .catch(() => {
-        if (!active) return;
-        setAuthState("denied");
-        router.replace("/auth?mode=admin");
-      });
-    return () => { active = false; };
-  }, [router]);
-
-  const signOut = async () => {
-    try {
-      await fetch("/api/v1/auth/logout", { method: "POST" });
-    } finally {
-      localStorage.clear();
-      router.replace("/auth");
-    }
-  };
-
-  if (authState !== "authorized") {
-    return (
-      <div className="ewn-admin flex min-h-dvh items-center justify-center">
-        <div className="text-center">
-          <Image src="/brand/sems-icon-navy.svg" alt="SEMS" width={48} height={48} className="mx-auto h-12 w-12" />
-          <p className="mt-3 text-[12px] text-mut">{authState === "checking" ? "Verifying SEMS administrator access…" : "Redirecting to sign in…"}</p>
-        </div>
-      </div>
-    );
-  }
+  // Demo mode: skip all auth checks, render immediately
 
   return (
     <div className="ewn-admin min-h-dvh bg-bg text-ink">
-      <div className="grid min-h-dvh w-full grid-cols-1 gap-0 bg-bg lg:grid-cols-[50px_minmax(0,1fr)] lg:gap-3">
-        <aside className="hidden min-h-dvh flex-col items-center gap-1.5 bg-card px-1.5 py-2.5 lg:flex">
-          <Link
-            href="/admin"
-            aria-label="SEMS Command Center"
-            title="SEMS"
-            className="mb-2.5 mt-0.5 grid h-[34px] w-[34px] place-items-center"
-          >
-            <Image src="/brand/sems-icon-navy.svg" alt="SEMS" width={28} height={28} className="h-7 w-7 rounded-[7px]" priority />
-          </Link>
-          <RailLinks pathname={pathname} />
-          <div className="flex-1" />
-          {navItems.slice(5).map(({ href, label, icon: Icon }) => {
-            const active = pathname.startsWith(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                title={label}
-                aria-label={label}
-                className={`grid h-[34px] w-[34px] place-items-center rounded-[9px] ${active ? "bg-brand-tint text-brand" : "text-mut hover:bg-subtle"}`}
+      <div className={`grid min-h-dvh w-full grid-cols-1 gap-0 bg-bg transition-all ${sidebarOpen ? "lg:grid-cols-[220px_minmax(0,1fr)]" : "lg:grid-cols-[50px_minmax(0,1fr)]"} lg:gap-3`}>
+        <aside className={`hidden min-h-dvh flex-col gap-1.5 bg-card py-2.5 lg:flex ${sidebarOpen ? "px-3" : "items-center px-1.5"}`}>
+          <div className="flex items-center justify-between mb-2.5">
+            <Link
+              href="/admin"
+              aria-label="SEMS Command Center"
+              title="SEMS"
+              className={`grid h-[34px] place-items-center ${sidebarOpen ? "w-auto" : "w-[34px]"}`}
+            >
+              {sidebarOpen ? (
+                <div className="flex items-center gap-2">
+                  <Image src="/brand/sems-icon-navy.svg" alt="SEMS" width={28} height={28} className="h-7 w-7 rounded-[7px]" priority />
+                  <span className="font-semibold text-ink">SEMS</span>
+                </div>
+              ) : (
+                <Image src="/brand/sems-icon-navy.svg" alt="SEMS" width={28} height={28} className="h-7 w-7 rounded-[7px]" priority />
+              )}
+            </Link>
+            {sidebarOpen && (
+              <button 
+                onClick={() => setSidebarOpen(false)}
+                className="grid h-[34px] w-[34px] place-items-center rounded-[9px] text-mut hover:bg-subtle"
+                aria-label="Collapse sidebar"
               >
-                <Icon size={17} strokeWidth={1.8} />
-              </Link>
-            );
-          })}
-          <button onClick={signOut} className="grid h-[34px] w-[34px] place-items-center rounded-[9px] text-mut hover:bg-subtle hover:text-ink" title="Sign out" aria-label="Sign out">
-            <LogOut size={17} />
-          </button>
+                <Menu size={17} />
+              </button>
+            )}
+          </div>
+          
+          {!sidebarOpen && (
+            <button 
+              onClick={() => setSidebarOpen(true)}
+              className="grid h-[34px] w-[34px] place-items-center rounded-[9px] text-mut hover:bg-subtle mb-2"
+              aria-label="Expand sidebar"
+              title="Expand"
+            >
+              <Menu size={17} />
+            </button>
+          )}
+          
+          {sidebarOpen ? <ExpandedLinks pathname={pathname} /> : <RailLinks pathname={pathname} />}
         </aside>
 
         {mobileOpen && (
@@ -160,7 +121,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 function RailLinks({ pathname }: { pathname: string }) {
   return (
     <>
-      {navItems.slice(0, 5).map(({ href, label, icon: Icon }) => {
+      {navItems.map(({ href, label, icon: Icon }) => {
         const active = href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
         return (
           <Link
@@ -175,6 +136,26 @@ function RailLinks({ pathname }: { pathname: string }) {
         );
       })}
     </>
+  );
+}
+
+function ExpandedLinks({ pathname }: { pathname: string }) {
+  return (
+    <nav className="grid gap-1">
+      {navItems.map(({ href, label, icon: Icon }) => {
+        const active = href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            className={`flex items-center gap-2.5 rounded-[9px] px-3 py-2.5 text-[13px] ${active ? "bg-brand-tint font-medium text-brand" : "text-mut hover:bg-subtle hover:text-ink"}`}
+          >
+            <Icon size={17} strokeWidth={1.8} />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 

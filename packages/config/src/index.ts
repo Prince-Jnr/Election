@@ -50,6 +50,8 @@ export interface ServerEnv {
   s3Endpoint?: string;
   publicBaseUrl: string;
   realtimeEnabled: boolean;
+  /** Prototype mode: treat every request as the platform owner. Dev only. */
+  authOpen: boolean;
   logLevel: string;
   smsProvider: "africas_talking" | "noop";
   smsWebhookSecret?: string;
@@ -102,6 +104,7 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
       return raw.startsWith("http://") || raw.startsWith("https://") ? raw : `https://${raw}`;
     })(),
     realtimeEnabled: env.REALTIME_ENABLED !== "false",
+    authOpen: !isProd && env.AUTH_OPEN === "true",
     logLevel: env.LOG_LEVEL ?? "info",
     smsProvider,
     smsWebhookSecret: env.SMS_WEBHOOK_SECRET || undefined,

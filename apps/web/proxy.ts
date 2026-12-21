@@ -1,15 +1,10 @@
+// Demo mode: bypass all authentication - go directly to admin
 import { NextRequest, NextResponse } from "next/server";
-import {
-  isValidAccessToken,
-  REFRESH_COOKIE,
-  refreshSessionTokens,
-  SESSION_COOKIE,
-  setSessionCookies,
-  type SessionTokenPair,
-} from "@/lib/session";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  
+  // For demo: redirect all non-asset requests to admin dashboard
   if (
     pathname.startsWith("/api/") ||
     pathname.startsWith("/_next/") ||
@@ -20,29 +15,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  let refreshedTokens: SessionTokenPair | null = null;
-  let authenticated = token ? await isValidAccessToken(token) : false;
-  if (!authenticated) {
-    const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
-    if (refreshToken) {
-      refreshedTokens = await refreshSessionTokens(refreshToken);
-      authenticated = refreshedTokens !== null;
-    }
+  // Demo mode: skip authentication, go directly to admin
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return NextResponse.next();
   }
 
-  let response: NextResponse;
-  if (pathname === "/auth") {
-    response = authenticated
-      ? NextResponse.redirect(new URL("/admin", request.url))
-      : NextResponse.next();
-  } else {
-    response = authenticated
-      ? NextResponse.next()
-      : NextResponse.redirect(new URL("/auth", request.url));
-  }
-  if (refreshedTokens) setSessionCookies(response, refreshedTokens);
-  return response;
+  // For all other pages (including / and /auth), redirect to admin dashboard
+  return NextResponse.redirect(new URL("/admin", request.url));
 }
 
 export const config = {
